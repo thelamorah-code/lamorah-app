@@ -21,7 +21,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onDismiss }) =
     Animated.timing(fadeAnim, {
       toValue: 1,
       duration: 300,
-      useNativeDriver: true,
+      useNativeDriver: false,
     }).start();
 
     const timer = setTimeout(() => {
@@ -35,7 +35,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onDismiss }) =
     Animated.timing(fadeAnim, {
       toValue: 0,
       duration: 300,
-      useNativeDriver: true,
+      useNativeDriver: false,
     }).start(() => {
       onDismiss();
     });

@@ -63,13 +63,13 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
       Animated.timing(overlayFade, {
         toValue: 1,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
       Animated.delay(800),
       Animated.timing(overlayFade, {
         toValue: 0,
         duration: 300,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
     ]).start(() => {
       setSavedOverlay(false);
@@ -79,7 +79,7 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
 
   const handleSwipeRight = async (index: number) => {
     if (showTutorial) {
-      dismissTutorial();
+      await dismissTutorial();
     }
     const abaya = cards[index];
     if (abaya) {
@@ -96,7 +96,7 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
 
   const handleSwipeLeft = async (index: number) => {
     if (showTutorial) {
-      dismissTutorial();
+      await dismissTutorial();
     }
     const abaya = cards[index];
     if (abaya) {

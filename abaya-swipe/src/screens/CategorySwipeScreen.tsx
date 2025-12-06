@@ -53,13 +53,13 @@ export const CategorySwipeScreen: React.FC<CategorySwipeScreenProps> = ({
       Animated.timing(overlayFade, {
         toValue: 1,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
       Animated.delay(800),
       Animated.timing(overlayFade, {
         toValue: 0,
         duration: 300,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
     ]).start(() => {
       setSavedOverlay(false);

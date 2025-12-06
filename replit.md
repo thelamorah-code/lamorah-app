@@ -1,153 +1,201 @@
-# Abaya Swipe - Mobile E-commerce Discovery App
+# THE LAMORAH - Mobile Abaya Discovery App
 
 ## Overview
 
-Abaya Swipe is a React Native mobile application that provides a Tinder-style swipe interface for discovering and browsing abayas (traditional Islamic garments). The app uses machine learning to learn user preferences, analyze fashion trends, and provide personalized recommendations. It includes weather-based notifications, comprehensive filtering, and a complete user profile with insights.
+THE LAMORAH is a React Native mobile application that provides a Tinder-style swipe interface for discovering and browsing abayas (traditional Islamic garments). The app features elegant black and gold branding, personalized recommendations, weather-based notifications, and UAE emirate-based location settings.
 
-**Core Purpose**: Enable users to discover abayas through an engaging swipe interface while providing intelligent recommendations based on their preferences and behavior patterns.
+**Core Purpose**: Enable users to discover abayas through an engaging swipe interface with THE LAMORAH's signature luxury aesthetic.
 
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (December 2025)
+
+### Complete Brand Redesign
+- Rebranded from "Abaya Swipe" to "THE LAMORAH"
+- New tagline: "Meet Your Abaya."
+- Black, white, and gold color scheme throughout
+- Elegant minimal design with light font weights
+
+### New Onboarding Flow
+- **SplashScreen**: Animated THE LAMORAH logo (2.5s auto-transition)
+- **LoginScreen**: Facebook/phone login options with terms links
+- **EmirateSelectionScreen**: 7 UAE emirates + Al Ain selection
+
+### Updated Main App
+- **SwipeScreen**: Skip/Save/Reveal actions, Explore Collections button
+- **SavedScreen**: Grid view of liked abayas (renamed from Liked)
+- **ProfileScreen**: Emirate change, notification toggle, stats, logout
+- **DetailScreen**: Gift, Buy, and Custom Size modals
+
+### New Features
+- 4 abaya categories: Everyday, Occasion, Travel, Couture
+- Category-based browsing via ExploreCollectionsScreen
+- First-time tutorial overlay for swipe gestures
+- UAE emirate-to-city weather mapping
+
 ## System Architecture
+
+### Navigation Structure (AppNavigator.tsx)
+
+```
+Stack Navigator:
+├── Splash (initial if not onboarded)
+├── Login
+├── EmirateSelection
+├── Terms
+├── Privacy
+├── Main (Tab Navigator - initial if onboarded)
+│   ├── SwipeTab
+│   ├── SavedTab
+│   └── ProfileTab
+├── Detail (modal)
+├── ExploreCollections (modal)
+└── CategorySwipe
+```
 
 ### Frontend Architecture
 
 **Framework**: React Native with Expo SDK 54
-- **Rationale**: Expo provides rapid development for iOS and Android with minimal native configuration
-- **Key Features**: Uses Expo's new architecture for improved performance
-- **Cross-platform**: Targets iOS, Android, and Web with shared codebase
+- Cross-platform: iOS, Android, and Web
+- Uses Expo's new architecture
 
-**Navigation Structure**: Hybrid navigation using React Navigation v7
-- **Bottom Tabs**: Primary navigation for main app sections (Swipe, Liked, Profile)
-- **Stack Navigator**: Modal-style screens for detail views and filters
-- **Design Choice**: Combines persistent tab bar with contextual stack navigation for optimal UX
+**Navigation**: React Navigation v7
+- Bottom tabs for main sections (Swipe, Saved, Profile)
+- Stack navigator for auth flow and modals
 
 **UI Components**:
-- **Swipe Interface**: Uses `react-native-deck-swiper` for card-based swiping
-- **Animations**: Leverages `react-native-reanimated` for smooth, performant animations
-- **Gestures**: Implements `react-native-gesture-handler` for native gesture recognition
-- **Theme**: Black, white, and gold color scheme for elegant aesthetic
+- `react-native-deck-swiper` for card-based swiping
+- `react-native-reanimated` for animations (useNativeDriver: false for web)
+- `react-native-gesture-handler` for gestures
 
-**State Management**: Local component state with React hooks
-- **Rationale**: App complexity doesn't warrant global state management (Redux/MobX)
-- **Data Flow**: Props drilling and callback pattern for parent-child communication
-- **Screen State**: Individual screens manage their own state, shared via navigation params
+### Design System
 
-### Data Layer Architecture
+**Colors**:
+- Primary: Gold (#FFD700)
+- Background: Black (#000)
+- Text: White (#FFF)
+- Secondary text: Grey (#999, #666)
+- Borders: Dark (#1a1a1a, #222, #333)
 
-**Local Storage**: AsyncStorage for persistent data
-- **Liked Abayas**: Stores user's favorited items locally
-- **User Preferences**: Tracks color, style, and brand preferences with frequency counts
-- **Swipe History**: Maintains complete swipe log with timestamps for trend analysis
-- **Data Structure**: JSON serialization for complex objects
+**Typography**:
+- Font weights: 300 (light) for luxury feel
+- Letter spacing: 1-8 for headings
+- Clean sans-serif throughout
 
-**Mock Data**: Static abaya catalog (`abayaData.ts`)
-- **Current Approach**: 12 hardcoded abayas with full metadata
-- **Design Decision**: No backend initially - allows rapid prototyping and offline functionality
-- **Future Migration Path**: Data structure designed to easily integrate with REST API or GraphQL
+### File Structure
 
-**Filtering System**: Client-side filtering with preference-based sorting
-- **Filter Criteria**: Color, style, and price range
-- **AI Layer**: Results sorted by recommendation score before display
-- **Performance**: Acceptable for small dataset; would need optimization for larger catalogs
+```
+abaya-swipe/
+├── App.tsx
+├── src/
+│   ├── components/
+│   │   ├── SwipeCard.tsx
+│   │   └── TutorialOverlay.tsx
+│   ├── data/
+│   │   └── abayaData.ts (12 abayas, 4 categories)
+│   ├── navigation/
+│   │   └── AppNavigator.tsx
+│   ├── screens/
+│   │   ├── SplashScreen.tsx
+│   │   ├── LoginScreen.tsx
+│   │   ├── EmirateSelectionScreen.tsx
+│   │   ├── TermsScreen.tsx
+│   │   ├── PrivacyScreen.tsx
+│   │   ├── SwipeScreen.tsx
+│   │   ├── LikedScreen.tsx (Saved)
+│   │   ├── ProfileScreen.tsx
+│   │   ├── DetailScreen.tsx
+│   │   ├── ExploreCollectionsScreen.tsx
+│   │   └── CategorySwipeScreen.tsx
+│   ├── services/
+│   │   ├── storageService.ts
+│   │   ├── weatherService.ts
+│   │   ├── notificationService.ts
+│   │   ├── aiRecommendationService.ts
+│   │   └── trendAnalysisService.ts
+│   └── types/
+│       └── index.ts
+```
 
-### Service Layer Architecture
+### Data Layer
 
-**AI Recommendation Service** (`aiRecommendationService.ts`)
-- **Algorithm**: Weighted scoring system based on user behavior
-- **Weights**: Color (40%), Style (35%), Brand (15%), Price (10%)
-- **Learning**: Continuously updates preferences based on swipe patterns
-- **Cold Start**: Returns neutral scores (0.5) for new users with no history
+**Storage Service** (storageService.ts):
+- Liked abayas, user preferences, swipe history
+- User settings (emirate, tutorial flag, onboarding status)
+- Complete logout/clear functionality
 
-**Trend Analysis Service** (`trendAnalysisService.ts`)
-- **Time Windows**: Analyzes swipes across 1-day, 3-day, and 7-day periods
-- **Trend Detection**: Compares recent vs. historical like rates to identify rising/falling styles
-- **Weighting**: More recent swipes weighted 3x compared to older swipes
-- **Minimum Data**: Requires 10+ swipes before generating trend insights
+**Weather Service** (weatherService.ts):
+- UAE emirate-to-city coordinate mapping
+- OpenWeatherMap API integration
+- Fallback to mock data
 
-**Weather Integration Service** (`weatherService.ts`)
-- **API**: OpenWeatherMap REST API integration
-- **Graceful Degradation**: Falls back to mock data if API key missing or request fails
-- **Temperature-Based**: Provides fabric recommendations based on current weather
-- **Geo-location**: Requires latitude/longitude (to be integrated with device location)
+### Types (types/index.ts)
 
-**Notification Service** (`notificationService.ts`)
-- **Platform**: Expo Notifications API
-- **Schedule**: Daily morning notifications at 8 AM
-- **Content**: Weather-based abaya recommendations
-- **Permissions**: Requests native notification permissions on iOS/Android
-- **Channels**: Creates Android notification channel for proper delivery
+```typescript
+type AbayaCategory = 'Everyday' | 'Occasion' | 'Travel' | 'Couture';
 
-**Storage Service** (`storageService.ts`)
-- **Abstraction Layer**: Wraps AsyncStorage with typed methods
-- **Error Handling**: Catches and logs storage errors, returns safe defaults
-- **Data Types**: Manages three key storage buckets (liked, preferences, history)
-- **CRUD Operations**: Complete create, read, update, delete for all data types
+interface Abaya {
+  id: string;
+  name: string;
+  brand: string;
+  price: number;
+  colors: string[];
+  style: string;
+  fabric: string;
+  description: string;
+  imageUrls: string[];
+  category: AbayaCategory;
+}
 
-### Screen Architecture
-
-**Screen Components**: Five primary screens with specific responsibilities
-- **SwipeScreen**: Main swipe interface with AI-sorted recommendations
-- **LikedScreen**: Grid view of saved abayas with remove functionality
-- **ProfileScreen**: User insights, trend data, and notification settings
-- **DetailScreen**: Full-screen abaya details with image carousel
-- **FiltersScreen**: Multi-select filters for colors, styles, and price ranges
-
-**Navigation Patterns**:
-- **Tab Switching**: Bottom tabs for Swipe ↔ Liked ↔ Profile
-- **Modal Presentation**: Stack navigation for Detail and Filters screens
-- **Data Passing**: Route params for abaya objects and filter state
-- **Refresh Pattern**: `useFocusEffect` hook reloads data when screens come into focus
+interface UserSettings {
+  selectedEmirate: string | null;
+  hasSeenTutorial: boolean;
+  hasCompletedOnboarding: boolean;
+  notificationsEnabled: boolean;
+}
+```
 
 ## External Dependencies
 
-### Third-Party Services
-
-**OpenWeatherMap API**
-- **Purpose**: Real-time weather data for recommendation engine
-- **Authentication**: API key via environment variable `EXPO_PUBLIC_WEATHER_API_KEY`
-- **Endpoints**: Current weather by geolocation (lat/lon)
-- **Fallback**: Mock weather data when API unavailable
-
 ### NPM Packages
 
-**Core Framework**:
-- `expo` (~54.0.27): Development platform and SDK
-- `react-native` (0.81.5): Mobile framework
-- `react` (19.1.0): UI library
+**Core**:
+- `expo` (~54.0.27)
+- `react-native` (0.81.5)
+- `react` (19.1.0)
+- `typescript` (~5.9.2)
 
 **Navigation**:
-- `@react-navigation/native` (^7.1.24): Navigation framework
-- `@react-navigation/native-stack` (^7.8.5): Stack navigator
-- `@react-navigation/bottom-tabs` (^7.8.11): Tab navigator
-- `react-native-screens` (^4.18.0): Native screen optimization
-- `react-native-safe-area-context` (^5.6.2): Safe area handling
+- `@react-navigation/native` (^7.1.24)
+- `@react-navigation/native-stack` (^7.8.5)
+- `@react-navigation/bottom-tabs` (^7.8.11)
 
-**UI & Interactions**:
-- `react-native-deck-swiper` (^2.0.19): Card swipe component
-- `react-native-gesture-handler` (^2.29.1): Gesture system
-- `react-native-reanimated` (^4.2.0): Animation library
-
-**Device & Notifications**:
-- `expo-notifications` (^0.32.14): Push notification system
-- `expo-device` (^8.0.10): Device information
-- `expo-constants` (^18.0.11): App constants and config
+**UI**:
+- `react-native-deck-swiper` (^2.0.19)
+- `react-native-gesture-handler` (^2.29.1)
+- `react-native-reanimated` (^4.2.0)
 
 **Storage & Network**:
-- `@react-native-async-storage/async-storage` (^2.2.0): Persistent storage
-- `axios` (^1.13.2): HTTP client for weather API
+- `@react-native-async-storage/async-storage` (^2.2.0)
+- `axios` (^1.13.2)
 
 ### Platform Requirements
 
-**iOS**: iOS 13.4+ (implied by React Native 0.81.5)
-**Android**: API level 21+ (Android 5.0+) with notification permissions
-**Node.js**: Compatible with Expo SDK 54
+- **iOS**: iOS 13.4+
+- **Android**: API level 21+ (Android 5.0+)
+- **Web**: Modern browsers
 
-### Asset Dependencies
+### Environment Variables
 
-**Image Sources**: Unsplash URLs for abaya product images
-- **Current Setup**: Hardcoded image URLs in `abayaData.ts`
-- **Limitation**: Requires internet connectivity; no local caching
-- **Production Consideration**: Would need CDN or local asset storage
+- `EXPO_PUBLIC_WEATHER_API_KEY`: OpenWeatherMap API key (optional, has fallback)
+
+## Running the App
+
+```bash
+cd abaya-swipe
+npx expo start --web --port 5000
+```
+
+The app runs on port 5000 for web preview.
