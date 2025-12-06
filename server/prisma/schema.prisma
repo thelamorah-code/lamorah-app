@@ -77,6 +77,7 @@ model Abaya {
   colors          String[]
   style           String?
   fabric          String?
+  sizes           String[] @default(["S", "M", "L", "XL"])
   
   swipeCountRight Int      @default(0)
   saves           Int      @default(0)

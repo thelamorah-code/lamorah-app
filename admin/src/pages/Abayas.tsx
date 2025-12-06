@@ -15,6 +15,7 @@ interface Abaya {
   saves: number;
   swipeCountRight: number;
   purchases: number;
+  sizes: string[];
   images: { url: string; isPrimary: boolean }[];
 }
 
@@ -79,6 +80,7 @@ export default function Abayas() {
                 <th>Name</th>
                 <th>Category</th>
                 <th>Price</th>
+                <th>Sizes</th>
                 <th>Stats</th>
                 <th>Badges</th>
                 <th>Status</th>
@@ -98,6 +100,9 @@ export default function Abayas() {
                   <td>{abaya.name}</td>
                   <td>{abaya.category}</td>
                   <td>AED {abaya.price}</td>
+                  <td>
+                    <small>{abaya.sizes?.join(', ') || 'S, M, L, XL'}</small>
+                  </td>
                   <td>
                     <small>
                       Likes: {abaya.swipeCountRight}<br />

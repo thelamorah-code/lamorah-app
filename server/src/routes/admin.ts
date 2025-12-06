@@ -74,7 +74,7 @@ router.post('/abayas', upload.array('images', 10), async (req: any, res) => {
   try {
     const {
       name, brand, description, material, price, category,
-      availabilityType, isActive, colors, style, fabric
+      availabilityType, isActive, colors, style, fabric, sizes
     } = req.body;
 
     const abaya = await prisma.abaya.create({
@@ -89,7 +89,8 @@ router.post('/abayas', upload.array('images', 10), async (req: any, res) => {
         isActive: isActive !== 'false',
         colors: colors ? JSON.parse(colors) : [],
         style,
-        fabric
+        fabric,
+        sizes: sizes ? JSON.parse(sizes) : ['S', 'M', 'L', 'XL']
       }
     });
 
@@ -121,7 +122,7 @@ router.patch('/abayas/:id', upload.array('images', 10), async (req: any, res) =>
     const { id } = req.params;
     const {
       name, brand, description, material, price, category,
-      availabilityType, isActive, colors, style, fabric
+      availabilityType, isActive, colors, style, fabric, sizes
     } = req.body;
 
     const updateData: any = {};
@@ -136,6 +137,7 @@ router.patch('/abayas/:id', upload.array('images', 10), async (req: any, res) =>
     if (colors) updateData.colors = JSON.parse(colors);
     if (style !== undefined) updateData.style = style;
     if (fabric !== undefined) updateData.fabric = fabric;
+    if (sizes) updateData.sizes = JSON.parse(sizes);
 
     await prisma.abaya.update({
       where: { id },
@@ -192,6 +194,22 @@ router.delete('/abayas/:id/images/:imageId', async (req, res) => {
   }
 });
 
+router.get('/abayas/:id/shipping', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const fees = await prisma.shippingFee.findMany({
+      where: { abayaId: id },
+      orderBy: { country: 'asc' }
+    });
+
+    res.json(fees);
+  } catch (error) {
+    console.error('Admin get product shipping fees error:', error);
+    res.status(500).json({ error: 'Failed to get shipping fees' });
+  }
+});
+
 router.post('/abayas/:id/shipping', async (req, res) => {
   try {
     const { id } = req.params;
@@ -211,6 +229,19 @@ router.post('/abayas/:id/shipping', async (req, res) => {
   } catch (error) {
     console.error('Admin create shipping fee error:', error);
     res.status(500).json({ error: 'Failed to create shipping fee' });
+  }
+});
+
+router.delete('/abayas/:id/shipping/:feeId', async (req, res) => {
+  try {
+    const { feeId } = req.params;
+
+    await prisma.shippingFee.delete({ where: { id: feeId } });
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Admin delete product shipping fee error:', error);
+    res.status(500).json({ error: 'Failed to delete shipping fee' });
   }
 });
 
