@@ -31,7 +31,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd abaya-swipe && npx expo start --web --port 5000 --host lan"
+args = "cd abaya-swipe && npx serve dist -l 5000"
 waitForPort = 5000
 
 [[workflows.workflow]]
@@ -69,6 +69,10 @@ externalPort = 80
 [[ports]]
 localPort = 8080
 externalPort = 8080
+
+[[ports]]
+localPort = 35703
+externalPort = 3002
 
 [[ports]]
 localPort = 43423
