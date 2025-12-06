@@ -49,6 +49,67 @@ interface Order {
   giftDetails: GiftDetails | null;
 }
 
+const hasCustomItems = (order: Order): boolean => {
+  return order.items.some(item => item.isCustom);
+};
+
+const exportOrdersToCSV = (orders: Order[]) => {
+  const headers = [
+    'Order ID',
+    'Date',
+    'Customer Name',
+    'Customer Email',
+    'Customer Phone',
+    'Type',
+    'Has Custom Size',
+    'Items Count',
+    'Subtotal (AED)',
+    'Shipping Fee (AED)',
+    'Total (AED)',
+    'Shipping Country',
+    'Shipping City',
+    'Payment Status',
+    'Order Status',
+    'Gift Recipient',
+    'Gift Phone'
+  ];
+
+  const rows = orders.map(order => [
+    order.id,
+    new Date(order.createdAt).toLocaleDateString(),
+    order.user?.name || 'N/A',
+    order.user?.email || '',
+    order.user?.phone || '',
+    order.isGift ? 'Gift' : 'Regular',
+    hasCustomItems(order) ? 'Yes' : 'No',
+    order.items.length,
+    order.subtotal,
+    order.shippingFee,
+    order.total,
+    order.shippingAddress?.country || 'N/A',
+    order.shippingAddress?.city || 'N/A',
+    order.paymentStatus,
+    order.orderStatus,
+    order.giftDetails?.recipientName || '',
+    order.giftDetails?.recipientPhone || ''
+  ]);
+
+  const csvContent = [
+    headers.join(','),
+    ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+  ].join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  link.setAttribute('href', url);
+  link.setAttribute('download', `orders_export_${new Date().toISOString().split('T')[0]}.csv`);
+  link.style.visibility = 'hidden';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
 const ORDER_STATUSES = [
   { value: 'pending', label: 'Pending' },
   { value: 'awaiting_measurements', label: 'Awaiting Measurements' },
@@ -87,15 +148,17 @@ const formatStatus = (status: string): string => {
 export default function Orders() {
   const [statusFilter, setStatusFilter] = useState('');
   const [orderTypeFilter, setOrderTypeFilter] = useState('');
+  const [customFilter, setCustomFilter] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const queryClient = useQueryClient();
 
   const { data: orders, isLoading } = useQuery({
-    queryKey: ['orders', statusFilter, orderTypeFilter],
+    queryKey: ['orders', statusFilter, orderTypeFilter, customFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (statusFilter) params.append('status', statusFilter);
       if (orderTypeFilter) params.append('orderType', orderTypeFilter);
+      if (customFilter) params.append('customSize', customFilter);
       const response = await api.get(`/admin/orders?${params}`);
       return response.data as Order[];
     }
@@ -114,11 +177,18 @@ export default function Orders() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2>Orders</h2>
+        <button
+          className="btn btn-primary"
+          onClick={() => orders && exportOrdersToCSV(orders)}
+          disabled={!orders || orders.length === 0}
+        >
+          Export CSV
+        </button>
       </div>
 
-      <div className="filters" style={{ display: 'flex', gap: '12px' }}>
+      <div className="filters" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
         <select value={orderTypeFilter} onChange={(e) => setOrderTypeFilter(e.target.value)}>
           <option value="">All Orders</option>
           <option value="gift">Gift Orders</option>
@@ -129,6 +199,11 @@ export default function Orders() {
           {ORDER_STATUSES.map(status => (
             <option key={status.value} value={status.value}>{status.label}</option>
           ))}
+        </select>
+        <select value={customFilter} onChange={(e) => setCustomFilter(e.target.value)}>
+          <option value="">All Sizes</option>
+          <option value="custom">Custom Size Orders</option>
+          <option value="standard">Standard Size Orders</option>
         </select>
       </div>
 
@@ -141,6 +216,7 @@ export default function Orders() {
                 <th>Type</th>
                 <th>Customer</th>
                 <th>Items</th>
+                <th>Shipping</th>
                 <th>Total</th>
                 <th>Payment</th>
                 <th>Status</th>
@@ -153,11 +229,16 @@ export default function Orders() {
                 <tr key={order.id}>
                   <td>{order.id.slice(0, 8)}...</td>
                   <td>
-                    {order.isGift ? (
-                      <span className="badge badge-gift">Gift</span>
-                    ) : (
-                      <span className="badge badge-regular">Regular</span>
-                    )}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      {order.isGift ? (
+                        <span className="badge badge-gift">Gift</span>
+                      ) : (
+                        <span className="badge badge-regular">Regular</span>
+                      )}
+                      {hasCustomItems(order) && (
+                        <span className="badge badge-custom">Custom</span>
+                      )}
+                    </div>
                   </td>
                   <td>
                     {order.user?.name || 'N/A'}<br />
@@ -170,7 +251,15 @@ export default function Orders() {
                       </div>
                     )}
                   </td>
-                  <td>{order.items.length} items</td>
+                  <td>
+                    {order.items.length} item{order.items.length !== 1 ? 's' : ''}
+                  </td>
+                  <td>
+                    <div style={{ fontSize: '12px' }}>
+                      <strong>{order.shippingAddress?.country || 'N/A'}</strong><br />
+                      <span style={{ color: '#666' }}>AED {order.shippingFee}</span>
+                    </div>
+                  </td>
                   <td>AED {order.total}</td>
                   <td>
                     <span className={`badge badge-${order.paymentStatus === 'paid' ? 'paid' : 'pending'}`}>
@@ -356,6 +445,10 @@ export default function Orders() {
         }
         .badge-regular {
           background-color: #6c757d;
+          color: #fff;
+        }
+        .badge-custom {
+          background-color: #8b6914;
           color: #fff;
         }
         .badge-awaiting {

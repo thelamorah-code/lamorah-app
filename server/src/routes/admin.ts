@@ -247,13 +247,19 @@ router.delete('/abayas/:id/shipping/:feeId', async (req, res) => {
 
 router.get('/orders', async (req, res) => {
   try {
-    const { status, paymentStatus, orderType } = req.query;
+    const { status, paymentStatus, orderType, customSize } = req.query;
 
     const where: any = {};
     if (status) where.orderStatus = status;
     if (paymentStatus) where.paymentStatus = paymentStatus;
     if (orderType === 'gift') where.isGift = true;
     if (orderType === 'regular') where.isGift = false;
+    
+    if (customSize === 'custom') {
+      where.items = { some: { isCustom: true } };
+    } else if (customSize === 'standard') {
+      where.items = { none: { isCustom: true } };
+    }
 
     const orders = await prisma.order.findMany({
       where,
