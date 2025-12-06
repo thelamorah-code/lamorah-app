@@ -13,6 +13,7 @@ import { SwipeCard } from '../components/SwipeCard';
 import { Abaya, AbayaCategory } from '../types';
 import { getAbayasByCategory, shuffleAbayas } from '../data/abayaData';
 import { storageService } from '../services/storageService';
+import { AIRecommendationService } from '../services/aiRecommendationService';
 
 const { width } = Dimensions.get('window');
 
@@ -38,8 +39,12 @@ export const CategorySwipeScreen: React.FC<CategorySwipeScreenProps> = ({
   const overlayFade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const categoryAbayas = getAbayasByCategory(category);
-    setCards(shuffleAbayas(categoryAbayas));
+    const loadCategoryCards = async () => {
+      const categoryAbayas = getAbayasByCategory(category);
+      const personalized = await AIRecommendationService.getPersonalizedFeedOrder(categoryAbayas);
+      setCards(personalized);
+    };
+    loadCategoryCards();
   }, [category]);
 
   const showOverlay = (type: 'saved' | 'skipped') => {
@@ -77,6 +82,7 @@ export const CategorySwipeScreen: React.FC<CategorySwipeScreenProps> = ({
         liked: true,
         timestamp: Date.now(),
       });
+      await storageService.trackInteraction(abaya, 'swipe_right');
       showOverlay('saved');
     }
   };
@@ -90,19 +96,23 @@ export const CategorySwipeScreen: React.FC<CategorySwipeScreenProps> = ({
         liked: false,
         timestamp: Date.now(),
       });
+      await storageService.trackInteraction(abaya, 'swipe_left');
       showOverlay('skipped');
     }
   };
 
-  const handleSwipedAll = () => {
+  const handleSwipedAll = async () => {
     const categoryAbayas = getAbayasByCategory(category);
-    setCards(shuffleAbayas(categoryAbayas));
+    const personalized = await AIRecommendationService.getPersonalizedFeedOrder(categoryAbayas);
+    setCards(personalized);
     setCardIndex(0);
   };
 
-  const handleReveal = () => {
+  const handleReveal = async () => {
     const currentCard = cards[cardIndex];
     if (currentCard) {
+      await storageService.trackInteraction(currentCard, 'reveal');
+      await storageService.startDetailViewTimer(currentCard.id);
       navigation.navigate('Detail', { abaya: currentCard });
     }
   };

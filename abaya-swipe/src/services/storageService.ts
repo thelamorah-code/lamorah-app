@@ -1,10 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Abaya, UserPreferences, SwipeData, UserSettings } from '../types';
+import { Abaya, UserPreferences, SwipeData, UserSettings, UserInteraction, InteractionStats, InteractionType } from '../types';
 
 const LIKED_ABAYAS_KEY = '@liked_abayas';
 const USER_PREFERENCES_KEY = '@user_preferences';
 const SWIPE_HISTORY_KEY = '@swipe_history';
 const USER_SETTINGS_KEY = '@user_settings';
+const USER_INTERACTIONS_KEY = '@user_interactions';
+const INTERACTION_STATS_KEY = '@interaction_stats';
+const DETAIL_VIEW_START_KEY = '@detail_view_start';
 
 export const storageService = {
   async getLikedAbayas(): Promise<Abaya[]> {
@@ -182,13 +185,165 @@ export const storageService = {
     return settings.morningNotificationsEnabled;
   },
 
+  async getInteractionStats(): Promise<InteractionStats> {
+    try {
+      const data = await AsyncStorage.getItem(INTERACTION_STATS_KEY);
+      return data ? JSON.parse(data) : {
+        totalInteractions: 0,
+        detailViews: {},
+        viewDurations: {},
+        categoryInteractions: {},
+        colorInteractions: {},
+        styleInteractions: {},
+        brandInteractions: {},
+        priceRangeInteractions: { low: 0, mid: 0, high: 0 },
+        reveals: {},
+        shares: 0,
+        giftAttempts: 0,
+        buyAttempts: 0,
+      };
+    } catch (error) {
+      console.error('Error getting interaction stats:', error);
+      return {
+        totalInteractions: 0,
+        detailViews: {},
+        viewDurations: {},
+        categoryInteractions: {},
+        colorInteractions: {},
+        styleInteractions: {},
+        brandInteractions: {},
+        priceRangeInteractions: { low: 0, mid: 0, high: 0 },
+        reveals: {},
+        shares: 0,
+        giftAttempts: 0,
+        buyAttempts: 0,
+      };
+    }
+  },
+
+  async trackInteraction(abaya: Abaya, type: InteractionType, duration?: number): Promise<void> {
+    try {
+      const interactions = await this.getUserInteractions();
+      const stats = await this.getInteractionStats();
+      
+      const interaction: UserInteraction = {
+        abayaId: abaya.id,
+        type,
+        timestamp: Date.now(),
+        duration,
+        metadata: {
+          category: abaya.category,
+          color: abaya.color,
+          style: abaya.style,
+          brand: abaya.brand,
+          price: abaya.price,
+        },
+      };
+      
+      interactions.push(interaction);
+      
+      const maxInteractions = 1000;
+      const trimmedInteractions = interactions.length > maxInteractions 
+        ? interactions.slice(-maxInteractions) 
+        : interactions;
+      
+      await AsyncStorage.setItem(USER_INTERACTIONS_KEY, JSON.stringify(trimmedInteractions));
+      
+      stats.totalInteractions += 1;
+      
+      if (type === 'detail_view') {
+        stats.detailViews[abaya.id] = (stats.detailViews[abaya.id] || 0) + 1;
+        if (duration) {
+          stats.viewDurations[abaya.id] = (stats.viewDurations[abaya.id] || 0) + duration;
+        }
+      }
+      
+      if (type === 'reveal') {
+        stats.reveals[abaya.id] = (stats.reveals[abaya.id] || 0) + 1;
+      }
+      
+      if (type === 'gift') {
+        stats.giftAttempts += 1;
+      }
+      
+      if (type === 'buy') {
+        stats.buyAttempts += 1;
+      }
+      
+      if (type === 'share' || type === 'opinion_request') {
+        stats.shares += 1;
+      }
+      
+      const positiveInteractions = ['swipe_right', 'reveal', 'detail_view', 'save', 'gift', 'buy', 'share', 'opinion_request'];
+      if (positiveInteractions.includes(type)) {
+        stats.categoryInteractions[abaya.category] = (stats.categoryInteractions[abaya.category] || 0) + 1;
+        stats.colorInteractions[abaya.color] = (stats.colorInteractions[abaya.color] || 0) + 1;
+        stats.styleInteractions[abaya.style] = (stats.styleInteractions[abaya.style] || 0) + 1;
+        stats.brandInteractions[abaya.brand] = (stats.brandInteractions[abaya.brand] || 0) + 1;
+        
+        const priceCategory = abaya.price < 500 ? 'low' : abaya.price < 2000 ? 'mid' : 'high';
+        stats.priceRangeInteractions[priceCategory] += 1;
+      }
+      
+      await AsyncStorage.setItem(INTERACTION_STATS_KEY, JSON.stringify(stats));
+    } catch (error) {
+      console.error('Error tracking interaction:', error);
+    }
+  },
+
+  async getUserInteractions(): Promise<UserInteraction[]> {
+    try {
+      const data = await AsyncStorage.getItem(USER_INTERACTIONS_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (error) {
+      console.error('Error getting user interactions:', error);
+      return [];
+    }
+  },
+
+  async getRecentInteractions(limit: number = 50): Promise<UserInteraction[]> {
+    const interactions = await this.getUserInteractions();
+    return interactions.slice(-limit);
+  },
+
+  async startDetailViewTimer(abayaId: string): Promise<void> {
+    try {
+      await AsyncStorage.setItem(DETAIL_VIEW_START_KEY, JSON.stringify({
+        abayaId,
+        startTime: Date.now(),
+      }));
+    } catch (error) {
+      console.error('Error starting detail view timer:', error);
+    }
+  },
+
+  async endDetailViewTimer(): Promise<{ abayaId: string; duration: number } | null> {
+    try {
+      const data = await AsyncStorage.getItem(DETAIL_VIEW_START_KEY);
+      if (!data) return null;
+      
+      const { abayaId, startTime } = JSON.parse(data);
+      const duration = Math.round((Date.now() - startTime) / 1000);
+      
+      await AsyncStorage.removeItem(DETAIL_VIEW_START_KEY);
+      
+      return { abayaId, duration };
+    } catch (error) {
+      console.error('Error ending detail view timer:', error);
+      return null;
+    }
+  },
+
   async clearAllData(): Promise<void> {
     try {
       await AsyncStorage.multiRemove([
         LIKED_ABAYAS_KEY, 
         USER_PREFERENCES_KEY, 
         SWIPE_HISTORY_KEY,
-        USER_SETTINGS_KEY
+        USER_SETTINGS_KEY,
+        USER_INTERACTIONS_KEY,
+        INTERACTION_STATS_KEY,
+        DETAIL_VIEW_START_KEY,
       ]);
     } catch (error) {
       console.error('Error clearing data:', error);

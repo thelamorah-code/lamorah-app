@@ -17,6 +17,7 @@ import { abayaData, shuffleAbayas } from '../data/abayaData';
 import { storageService } from '../services/storageService';
 import { apiService, ApiUser } from '../services/apiService';
 import { TutorialOverlay } from '../components/TutorialOverlay';
+import { AIRecommendationService } from '../services/aiRecommendationService';
 
 const { width, height } = Dimensions.get('window');
 
@@ -65,18 +66,22 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         const apiAbayas = await apiService.getPersonalizedFeed({ limit: 20 });
         if (apiAbayas && apiAbayas.length > 0) {
           const transformed = apiAbayas.map(a => apiService.transformApiAbayaToLocal(a));
-          setCards(shuffleAbayas(transformed));
+          const personalized = await AIRecommendationService.getPersonalizedFeedOrder(transformed);
+          setCards(personalized);
         } else {
-          setCards(shuffleAbayas([...abayaData]));
+          const personalized = await AIRecommendationService.getPersonalizedFeedOrder([...abayaData]);
+          setCards(personalized);
           setIsOfflineMode(true);
         }
       } else {
-        setCards(shuffleAbayas([...abayaData]));
+        const personalized = await AIRecommendationService.getPersonalizedFeedOrder([...abayaData]);
+        setCards(personalized);
         setIsOfflineMode(true);
       }
     } catch (error) {
       console.log('Using local data due to API error:', error);
-      setCards(shuffleAbayas([...abayaData]));
+      const personalized = await AIRecommendationService.getPersonalizedFeedOrder([...abayaData]);
+      setCards(personalized);
       setIsOfflineMode(true);
     }
     setCardIndex(0);
@@ -133,6 +138,7 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         liked: true,
         timestamp: Date.now(),
       });
+      await storageService.trackInteraction(abaya, 'swipe_right');
       
       if (useBackend) {
         try {
@@ -159,6 +165,7 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         liked: false,
         timestamp: Date.now(),
       });
+      await storageService.trackInteraction(abaya, 'swipe_left');
       
       if (useBackend) {
         try {
@@ -179,6 +186,9 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
   const handleReveal = async () => {
     const currentCard = cards[cardIndex];
     if (currentCard) {
+      await storageService.trackInteraction(currentCard, 'reveal');
+      await storageService.startDetailViewTimer(currentCard.id);
+      
       if (useBackend) {
         try {
           await apiService.revealAbaya(currentCard.id);

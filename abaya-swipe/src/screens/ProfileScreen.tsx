@@ -14,7 +14,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { storageService } from '../services/storageService';
 import { apiService, UserStats, ApiUser } from '../services/apiService';
 import { ProfileIcon } from '../components/ProfileIcon';
-import { UserPreferences, UserSettings } from '../types';
+import { UserPreferences, UserSettings, InteractionStats } from '../types';
+import { AIRecommendationService } from '../services/aiRecommendationService';
 
 const EMIRATES_MAP: { [key: string]: string } = {
   'dubai': 'Dubai',
@@ -31,6 +32,17 @@ interface ProfileScreenProps {
   navigation: any;
 }
 
+interface AIInsights {
+  favoriteColor: string;
+  favoriteStyle: string;
+  favoriteBrand: string;
+  favoriteCategory: string;
+  avgPrice: number;
+  likeRate: number;
+  engagementLevel: 'new' | 'casual' | 'active' | 'engaged';
+  topInteractedCategories: string[];
+}
+
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   const [settings, setSettings] = useState<UserSettings>({
     emirate: null,
@@ -45,6 +57,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [useBackend, setUseBackend] = useState(false);
   const [isOfflineMode, setIsOfflineMode] = useState(false);
+  const [aiInsights, setAIInsights] = useState<AIInsights | null>(null);
+  const [interactionStats, setInteractionStats] = useState<InteractionStats | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -56,15 +70,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
     setLoading(true);
     setIsOfflineMode(false);
     try {
+      const [insights, stats] = await Promise.all([
+        AIRecommendationService.getUserInsights(),
+        storageService.getInteractionStats(),
+      ]);
+      setAIInsights(insights);
+      setInteractionStats(stats);
+      
       const isLoggedIn = await apiService.isLoggedIn();
       if (isLoggedIn) {
         setUseBackend(true);
-        const [user, stats] = await Promise.all([
+        const [user, backendUserStats] = await Promise.all([
           apiService.getCurrentUser(),
           apiService.getUserStats()
         ]);
         setCurrentUser(user);
-        setBackendStats(stats);
+        setBackendStats(backendUserStats);
         if (user) {
           setSettings(prev => ({
             ...prev,
@@ -73,7 +94,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             hasSeenTutorial: user.hasSeenTutorial ?? false,
             hasCompletedOnboarding: user.hasCompletedOnboarding ?? true,
           }));
-          setSavedCount(stats?.saved || 0);
+          setSavedCount(backendUserStats?.saved || 0);
         }
       } else {
         const userSettings = await storageService.getUserSettings();
@@ -223,6 +244,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Your Insights</Text>
           
+          {aiInsights && (
+            <View style={styles.engagementBadge}>
+              <Text style={styles.engagementText}>
+                {aiInsights.engagementLevel === 'new' ? '✨ New Explorer' :
+                 aiInsights.engagementLevel === 'casual' ? '👋 Casual Browser' :
+                 aiInsights.engagementLevel === 'active' ? '💫 Active Discoverer' :
+                 '💎 Engaged Connoisseur'}
+              </Text>
+            </View>
+          )}
+          
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
               <Text style={styles.statNumber}>{savedCount}</Text>
@@ -230,11 +262,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             </View>
             <View style={styles.statCard}>
               <Text style={styles.statNumber}>
-                {backendStats 
-                  ? (backendStats.swipesRight + backendStats.swipesLeft) 
-                  : (preferences?.totalSwipes || 0)}
+                {interactionStats?.totalInteractions || 
+                  (backendStats 
+                    ? (backendStats.swipesRight + backendStats.swipesLeft) 
+                    : (preferences?.totalSwipes || 0))}
               </Text>
-              <Text style={styles.statLabel}>Total Swipes</Text>
+              <Text style={styles.statLabel}>Total Interactions</Text>
             </View>
           </View>
 
@@ -251,10 +284,39 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             </View>
           )}
 
-          <View style={styles.insightRow}>
-            <Text style={styles.insightLabel}>Most saved category</Text>
-            <Text style={styles.insightValue}>{getTopCategory()}</Text>
-          </View>
+          {aiInsights && (
+            <>
+              <View style={styles.insightRow}>
+                <Text style={styles.insightLabel}>Like Rate</Text>
+                <Text style={styles.insightValue}>{aiInsights.likeRate.toFixed(0)}%</Text>
+              </View>
+              <View style={styles.insightRow}>
+                <Text style={styles.insightLabel}>Favorite Category</Text>
+                <Text style={styles.insightValue}>{aiInsights.favoriteCategory}</Text>
+              </View>
+              <View style={styles.insightRow}>
+                <Text style={styles.insightLabel}>Favorite Color</Text>
+                <Text style={styles.insightValue}>{aiInsights.favoriteColor}</Text>
+              </View>
+              <View style={styles.insightRow}>
+                <Text style={styles.insightLabel}>Favorite Style</Text>
+                <Text style={styles.insightValue}>{aiInsights.favoriteStyle}</Text>
+              </View>
+              {aiInsights.avgPrice > 0 && (
+                <View style={styles.insightRow}>
+                  <Text style={styles.insightLabel}>Average Price Range</Text>
+                  <Text style={styles.insightValue}>AED {aiInsights.avgPrice.toFixed(0)}</Text>
+                </View>
+              )}
+            </>
+          )}
+
+          {!aiInsights && (
+            <View style={styles.insightRow}>
+              <Text style={styles.insightLabel}>Most saved category</Text>
+              <Text style={styles.insightValue}>{getTopCategory()}</Text>
+            </View>
+          )}
         </View>
 
         <View style={styles.section}>
@@ -403,6 +465,22 @@ const styles = StyleSheet.create({
     fontWeight: '300',
     letterSpacing: 0.5,
   },
+  engagementBadge: {
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+    borderWidth: 1,
+    borderColor: '#FFD700',
+    borderRadius: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    alignSelf: 'center',
+    marginBottom: 20,
+  },
+  engagementText: {
+    color: '#FFD700',
+    fontSize: 14,
+    fontWeight: '400',
+    letterSpacing: 0.5,
+  },
   insightRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -412,6 +490,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#222',
+    marginBottom: 8,
   },
   insightLabel: {
     fontSize: 14,

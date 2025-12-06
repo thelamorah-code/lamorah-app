@@ -33,6 +33,37 @@ export interface SwipeData {
   timestamp: number;
 }
 
+export type InteractionType = 'swipe_left' | 'swipe_right' | 'reveal' | 'detail_view' | 'save' | 'unsave' | 'gift' | 'buy' | 'share' | 'opinion_request';
+
+export interface UserInteraction {
+  abayaId: string;
+  type: InteractionType;
+  timestamp: number;
+  duration?: number;
+  metadata?: {
+    category?: AbayaCategory;
+    color?: string;
+    style?: string;
+    brand?: string;
+    price?: number;
+  };
+}
+
+export interface InteractionStats {
+  totalInteractions: number;
+  detailViews: { [abayaId: string]: number };
+  viewDurations: { [abayaId: string]: number };
+  categoryInteractions: { [category: string]: number };
+  colorInteractions: { [color: string]: number };
+  styleInteractions: { [style: string]: number };
+  brandInteractions: { [brand: string]: number };
+  priceRangeInteractions: { low: number; mid: number; high: number };
+  reveals: { [abayaId: string]: number };
+  shares: number;
+  giftAttempts: number;
+  buyAttempts: number;
+}
+
 export interface TrendData {
   style: string;
   count: number;

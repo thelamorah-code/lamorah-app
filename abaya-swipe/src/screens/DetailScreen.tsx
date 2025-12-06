@@ -63,7 +63,24 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
 
   useEffect(() => {
     checkSavedStatus();
+    trackDetailView();
+    
+    return () => {
+      trackDetailViewEnd();
+    };
   }, []);
+
+  const trackDetailView = async () => {
+    await storageService.trackInteraction(abaya, 'detail_view');
+    await storageService.startDetailViewTimer(abaya.id);
+  };
+
+  const trackDetailViewEnd = async () => {
+    const result = await storageService.endDetailViewTimer();
+    if (result && result.abayaId === abaya.id && result.duration > 0) {
+      await storageService.trackInteraction(abaya, 'detail_view', result.duration);
+    }
+  };
 
   const checkSavedStatus = async () => {
     const saved = await storageService.isAbayaLiked(abaya.id);
@@ -73,18 +90,22 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
   const handleSaveToggle = async () => {
     if (isSaved) {
       await storageService.removeLikedAbaya(abaya.id);
+      await storageService.trackInteraction(abaya, 'unsave');
     } else {
       await storageService.saveLikedAbaya(abaya);
       await storageService.updateUserPreferences(abaya, true);
+      await storageService.trackInteraction(abaya, 'save');
     }
     setIsSaved(!isSaved);
   };
 
   const handleBuyNow = () => {
+    storageService.trackInteraction(abaya, 'buy');
     setShowSizeModal(true);
   };
 
   const handleGift = () => {
+    storageService.trackInteraction(abaya, 'gift');
     setGiftStep('form');
     setGiftDetails({
       recipientName: '',
@@ -134,6 +155,7 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
   };
 
   const handleAskOpinion = () => {
+    storageService.trackInteraction(abaya, 'opinion_request');
     setOpinionStep('form');
     setOpinionDetails({
       friendName: '',
