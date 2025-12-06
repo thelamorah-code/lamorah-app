@@ -84,3 +84,7 @@ externalPort = 80
 
 [nix]
 channel = "stable-25_05"
+
+[deployment]
+deploymentTarget = "vm"
+run = ["node", "abaya-swipe/server.js"]
