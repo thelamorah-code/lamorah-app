@@ -8,9 +8,11 @@ import {
   ScrollView,
   Switch,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { storageService } from '../services/storageService';
+import { apiService, UserStats, ApiUser } from '../services/apiService';
 import { UserPreferences, UserSettings } from '../types';
 
 const EMIRATES_MAP: { [key: string]: string } = {
@@ -37,6 +39,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   });
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
   const [savedCount, setSavedCount] = useState(0);
+  const [backendStats, setBackendStats] = useState<UserStats | null>(null);
+  const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [useBackend, setUseBackend] = useState(false);
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -45,18 +52,63 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   );
 
   const loadData = async () => {
-    const userSettings = await storageService.getUserSettings();
-    const userPrefs = await storageService.getUserPreferences();
-    const liked = await storageService.getLikedAbayas();
-    
-    setSettings(userSettings);
-    setPreferences(userPrefs);
-    setSavedCount(liked.length);
+    setLoading(true);
+    setIsOfflineMode(false);
+    try {
+      const isLoggedIn = await apiService.isLoggedIn();
+      if (isLoggedIn) {
+        setUseBackend(true);
+        const [user, stats] = await Promise.all([
+          apiService.getCurrentUser(),
+          apiService.getUserStats()
+        ]);
+        setCurrentUser(user);
+        setBackendStats(stats);
+        if (user) {
+          setSettings(prev => ({
+            ...prev,
+            emirate: user.emirate || null,
+            morningNotificationsEnabled: user.notificationsEnabled ?? true,
+            hasSeenTutorial: user.hasSeenTutorial ?? false,
+            hasCompletedOnboarding: user.hasCompletedOnboarding ?? true,
+          }));
+          setSavedCount(stats?.saved || 0);
+        }
+      } else {
+        const userSettings = await storageService.getUserSettings();
+        const userPrefs = await storageService.getUserPreferences();
+        const liked = await storageService.getLikedAbayas();
+        
+        setSettings(userSettings);
+        setPreferences(userPrefs);
+        setSavedCount(liked.length);
+        setIsOfflineMode(true);
+      }
+    } catch (error) {
+      console.log('Using local storage due to API error:', error);
+      const userSettings = await storageService.getUserSettings();
+      const userPrefs = await storageService.getUserPreferences();
+      const liked = await storageService.getLikedAbayas();
+      
+      setSettings(userSettings);
+      setPreferences(userPrefs);
+      setSavedCount(liked.length);
+      setIsOfflineMode(true);
+    }
+    setLoading(false);
   };
 
   const handleNotificationToggle = async (value: boolean) => {
     await storageService.setMorningNotifications(value);
     setSettings({ ...settings, morningNotificationsEnabled: value });
+    
+    if (useBackend) {
+      try {
+        await apiService.updateUserSettings({ notificationsEnabled: value });
+      } catch (error) {
+        console.log('Backend notification update failed:', error);
+      }
+    }
   };
 
   const handleChangeEmirate = () => {
@@ -74,6 +126,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
           style: 'destructive',
           onPress: async () => {
             await storageService.logout();
+            await apiService.logout();
             navigation.reset({
               index: 0,
               routes: [{ name: 'Splash' }],
@@ -104,6 +157,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
         <Text style={styles.title}>Profile</Text>
       </View>
 
+      {isOfflineMode && !loading && (
+        <View style={styles.offlineBanner}>
+          <Text style={styles.offlineBannerText}>Showing local data</Text>
+        </View>
+      )}
+
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#FFD700" />
+          <Text style={styles.loadingText}>Loading profile...</Text>
+        </View>
+      ) : (
       <ScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
@@ -114,7 +179,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>👤</Text>
             </View>
-            <Text style={styles.userName}>Lamorah User</Text>
+            <Text style={styles.userName}>{currentUser?.name || 'Lamorah User'}</Text>
           </View>
         </View>
 
@@ -159,10 +224,27 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
               <Text style={styles.statLabel}>Abayas Saved</Text>
             </View>
             <View style={styles.statCard}>
-              <Text style={styles.statNumber}>{preferences?.totalSwipes || 0}</Text>
+              <Text style={styles.statNumber}>
+                {backendStats 
+                  ? (backendStats.swipesRight + backendStats.swipesLeft) 
+                  : (preferences?.totalSwipes || 0)}
+              </Text>
               <Text style={styles.statLabel}>Total Swipes</Text>
             </View>
           </View>
+
+          {backendStats && (
+            <View style={styles.statsGrid}>
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>{backendStats.reveals}</Text>
+                <Text style={styles.statLabel}>Reveals</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statNumber}>{backendStats.orders}</Text>
+                <Text style={styles.statLabel}>Orders</Text>
+              </View>
+            </View>
+          )}
 
           <View style={styles.insightRow}>
             <Text style={styles.insightLabel}>Most saved category</Text>
@@ -181,6 +263,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
           <Text style={styles.footerSubtext}>Meet Your Abaya.</Text>
         </View>
       </ScrollView>
+      )}
     </SafeAreaView>
   );
 };
@@ -359,5 +442,34 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#333',
     fontWeight: '300',
+  },
+  offlineBanner: {
+    backgroundColor: 'rgba(255, 165, 0, 0.15)',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 165, 0, 0.3)',
+  },
+  offlineBannerText: {
+    color: '#FFA500',
+    fontSize: 12,
+    fontWeight: '300',
+    textAlign: 'center',
+    letterSpacing: 0.5,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    color: '#999',
+    fontSize: 14,
+    fontWeight: '300',
+    marginTop: 12,
+    letterSpacing: 1,
   },
 });

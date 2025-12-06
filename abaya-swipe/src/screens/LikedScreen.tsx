@@ -8,10 +8,12 @@ import {
   Image,
   SafeAreaView,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Abaya } from '../types';
 import { storageService } from '../services/storageService';
+import { apiService } from '../services/apiService';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2;
@@ -22,6 +24,9 @@ interface LikedScreenProps {
 
 export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
   const [savedAbayas, setSavedAbayas] = useState<Abaya[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [useBackend, setUseBackend] = useState(false);
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -30,12 +35,48 @@ export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
   );
 
   const loadSavedAbayas = async () => {
-    const liked = await storageService.getLikedAbayas();
-    setSavedAbayas(liked);
+    setLoading(true);
+    setIsOfflineMode(false);
+    try {
+      const isLoggedIn = await apiService.isLoggedIn();
+      if (isLoggedIn) {
+        setUseBackend(true);
+        const apiAbayas = await apiService.getSavedAbayas();
+        if (apiAbayas && apiAbayas.length > 0) {
+          const transformed = apiAbayas.map(a => apiService.transformApiAbayaToLocal(a));
+          setSavedAbayas(transformed);
+        } else {
+          const liked = await storageService.getLikedAbayas();
+          setSavedAbayas(liked);
+          if (liked.length > 0) {
+            setIsOfflineMode(true);
+          }
+        }
+      } else {
+        const liked = await storageService.getLikedAbayas();
+        setSavedAbayas(liked);
+        if (liked.length > 0) {
+          setIsOfflineMode(true);
+        }
+      }
+    } catch (error) {
+      console.log('Using local storage due to API error:', error);
+      const liked = await storageService.getLikedAbayas();
+      setSavedAbayas(liked);
+      setIsOfflineMode(true);
+    }
+    setLoading(false);
   };
 
   const handleRemove = async (abayaId: string) => {
     await storageService.removeLikedAbaya(abayaId);
+    if (useBackend) {
+      try {
+        await apiService.unsaveAbaya(abayaId);
+      } catch (error) {
+        console.log('Backend unsave failed:', error);
+      }
+    }
     loadSavedAbayas();
   };
 
@@ -73,7 +114,18 @@ export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
         <Text style={styles.title}>Saved Abayas</Text>
       </View>
 
-      {savedAbayas.length === 0 ? (
+      {isOfflineMode && (
+        <View style={styles.offlineBanner}>
+          <Text style={styles.offlineBannerText}>Showing locally saved abayas</Text>
+        </View>
+      )}
+
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#FFD700" />
+          <Text style={styles.loadingText}>Loading saved abayas...</Text>
+        </View>
+      ) : savedAbayas.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyIcon}>♡</Text>
           <Text style={styles.emptyText}>No saved abayas yet</Text>
@@ -118,6 +170,18 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '300',
     color: '#FFF',
+    letterSpacing: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    color: '#999',
+    fontSize: 14,
+    fontWeight: '300',
+    marginTop: 12,
     letterSpacing: 1,
   },
   listContent: {
@@ -205,5 +269,22 @@ const styles = StyleSheet.create({
     color: '#666',
     textAlign: 'center',
     lineHeight: 22,
+  },
+  offlineBanner: {
+    backgroundColor: 'rgba(255, 165, 0, 0.15)',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 165, 0, 0.3)',
+  },
+  offlineBannerText: {
+    color: '#FFA500',
+    fontSize: 12,
+    fontWeight: '300',
+    textAlign: 'center',
+    letterSpacing: 0.5,
   },
 });

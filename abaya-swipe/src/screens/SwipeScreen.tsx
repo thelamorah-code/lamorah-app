@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,14 @@ import {
   Dimensions,
   Animated,
   SafeAreaView,
+  ActivityIndicator,
 } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import { SwipeCard } from '../components/SwipeCard';
 import { Abaya } from '../types';
 import { abayaData, shuffleAbayas } from '../data/abayaData';
 import { storageService } from '../services/storageService';
+import { apiService } from '../services/apiService';
 import { TutorialOverlay } from '../components/TutorialOverlay';
 
 const { width, height } = Dimensions.get('window');
@@ -27,6 +29,9 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
   const [savedOverlay, setSavedOverlay] = useState(false);
   const [skippedOverlay, setSkippedOverlay] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [useBackend, setUseBackend] = useState(false);
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
   const swiperRef = useRef<any>(null);
   const overlayFade = useRef(new Animated.Value(0)).current;
 
@@ -35,10 +40,33 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
     checkTutorial();
   }, []);
 
-  const loadCards = () => {
-    setCards(shuffleAbayas([...abayaData]));
+  const loadCards = useCallback(async () => {
+    setLoading(true);
+    setIsOfflineMode(false);
+    try {
+      const isLoggedIn = await apiService.isLoggedIn();
+      if (isLoggedIn) {
+        setUseBackend(true);
+        const apiAbayas = await apiService.getPersonalizedFeed({ limit: 20 });
+        if (apiAbayas && apiAbayas.length > 0) {
+          const transformed = apiAbayas.map(a => apiService.transformApiAbayaToLocal(a));
+          setCards(shuffleAbayas(transformed));
+        } else {
+          setCards(shuffleAbayas([...abayaData]));
+          setIsOfflineMode(true);
+        }
+      } else {
+        setCards(shuffleAbayas([...abayaData]));
+        setIsOfflineMode(true);
+      }
+    } catch (error) {
+      console.log('Using local data due to API error:', error);
+      setCards(shuffleAbayas([...abayaData]));
+      setIsOfflineMode(true);
+    }
     setCardIndex(0);
-  };
+    setLoading(false);
+  }, []);
 
   const checkTutorial = async () => {
     const hasSeenTutorial = await storageService.getHasSeenTutorial();
@@ -90,6 +118,16 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         liked: true,
         timestamp: Date.now(),
       });
+      
+      if (useBackend) {
+        try {
+          await apiService.swipeAbaya(abaya.id, 'right');
+          await apiService.saveAbaya(abaya.id);
+        } catch (error) {
+          console.log('Backend swipe failed:', error);
+        }
+      }
+      
       showStatusOverlay('saved');
     }
   };
@@ -106,6 +144,15 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         liked: false,
         timestamp: Date.now(),
       });
+      
+      if (useBackend) {
+        try {
+          await apiService.swipeAbaya(abaya.id, 'left');
+        } catch (error) {
+          console.log('Backend swipe failed:', error);
+        }
+      }
+      
       showStatusOverlay('skipped');
     }
   };
@@ -114,9 +161,16 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
     loadCards();
   };
 
-  const handleReveal = () => {
+  const handleReveal = async () => {
     const currentCard = cards[cardIndex];
     if (currentCard) {
+      if (useBackend) {
+        try {
+          await apiService.revealAbaya(currentCard.id);
+        } catch (error) {
+          console.log('Backend reveal failed:', error);
+        }
+      }
       navigation.navigate('Detail', { abaya: currentCard });
     }
   };
@@ -154,6 +208,12 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         </View>
       </View>
 
+      {isOfflineMode && (
+        <View style={styles.offlineBanner}>
+          <Text style={styles.offlineBannerText}>Showing sample collection • Tap ↻ to retry</Text>
+        </View>
+      )}
+
       <View style={styles.cardContainer}>
         {savedOverlay && (
           <Animated.View style={[styles.statusOverlay, { opacity: overlayFade }]}>
@@ -166,7 +226,14 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
           </Animated.View>
         )}
 
-        {cards.length > 0 && (
+        {loading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#FFD700" />
+            <Text style={styles.loadingText}>Loading abayas...</Text>
+          </View>
+        )}
+
+        {!loading && cards.length > 0 && (
           <Swiper
             ref={swiperRef}
             cards={cards}
@@ -309,6 +376,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    color: '#999',
+    fontSize: 14,
+    fontWeight: '300',
+    marginTop: 12,
+    letterSpacing: 1,
+  },
   swiper: {
     marginTop: -40,
   },
@@ -371,5 +450,21 @@ const styles = StyleSheet.create({
   },
   saveLabelGold: {
     color: '#FFD700',
+  },
+  offlineBanner: {
+    backgroundColor: 'rgba(255, 165, 0, 0.15)',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    marginHorizontal: 20,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 165, 0, 0.3)',
+  },
+  offlineBannerText: {
+    color: '#FFA500',
+    fontSize: 12,
+    fontWeight: '300',
+    textAlign: 'center',
+    letterSpacing: 0.5,
   },
 });

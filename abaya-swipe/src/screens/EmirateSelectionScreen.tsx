@@ -6,8 +6,10 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 import { storageService } from '../services/storageService';
+import { apiService } from '../services/apiService';
 
 interface EmirateSelectionScreenProps {
   navigation: any;
@@ -28,6 +30,7 @@ export const EmirateSelectionScreen: React.FC<EmirateSelectionScreenProps> = ({
   navigation,
 }) => {
   const [selectedEmirate, setSelectedEmirate] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const handleEmirateSelect = (emirateId: string) => {
     setSelectedEmirate(emirateId);
@@ -35,8 +38,23 @@ export const EmirateSelectionScreen: React.FC<EmirateSelectionScreenProps> = ({
 
   const handleContinue = async () => {
     if (selectedEmirate) {
+      setLoading(true);
       await storageService.setEmirate(selectedEmirate);
       await storageService.setOnboardingComplete(true);
+      
+      try {
+        const isLoggedIn = await apiService.isLoggedIn();
+        if (isLoggedIn) {
+          await apiService.updateUserSettings({ 
+            emirate: selectedEmirate,
+            hasCompletedOnboarding: true 
+          });
+        }
+      } catch (error) {
+        console.log('Backend emirate update failed:', error);
+      }
+      
+      setLoading(false);
       navigation.replace('Main');
     }
   };

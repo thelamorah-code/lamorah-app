@@ -12,6 +12,9 @@ export interface Abaya {
   description: string;
   images: string[];
   tags: string[];
+  isMostLiked?: boolean;
+  isMostSaved?: boolean;
+  isMostGifted?: boolean;
 }
 
 export interface UserPreferences {
