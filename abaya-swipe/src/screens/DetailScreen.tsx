@@ -10,9 +10,13 @@ import {
   TextInput,
   Modal,
   Dimensions,
+  ActivityIndicator,
+  Switch,
+  Alert,
 } from 'react-native';
 import { Abaya } from '../types';
 import { storageService } from '../services/storageService';
+import { apiService } from '../services/apiService';
 
 const { width } = Dimensions.get('window');
 
@@ -25,16 +29,22 @@ interface DetailScreenProps {
   };
 }
 
+type GiftStep = 'form' | 'confirm' | 'success';
+
 export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route }) => {
   const { abaya } = route.params;
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
   const [showGiftModal, setShowGiftModal] = useState(false);
   const [showSizeModal, setShowSizeModal] = useState(false);
+  const [giftStep, setGiftStep] = useState<GiftStep>('form');
+  const [giftLoading, setGiftLoading] = useState(false);
+  const [giftOrderResult, setGiftOrderResult] = useState<any>(null);
   const [giftDetails, setGiftDetails] = useState({
     recipientName: '',
-    recipientContact: '',
+    recipientPhone: '',
     message: '',
+    notifyNow: true,
   });
   const [customSize, setCustomSize] = useState({
     height: '',
@@ -66,7 +76,52 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
   };
 
   const handleGift = () => {
+    setGiftStep('form');
+    setGiftDetails({
+      recipientName: '',
+      recipientPhone: '',
+      message: '',
+      notifyNow: true,
+    });
+    setGiftOrderResult(null);
     setShowGiftModal(true);
+  };
+
+  const handleGiftContinue = () => {
+    if (!giftDetails.recipientName.trim()) {
+      Alert.alert('Missing Name', 'Please enter the recipient\'s name');
+      return;
+    }
+    if (!giftDetails.recipientPhone.trim()) {
+      Alert.alert('Missing Phone', 'Please enter the recipient\'s phone number');
+      return;
+    }
+    setGiftStep('confirm');
+  };
+
+  const handleGiftSubmit = async () => {
+    setGiftLoading(true);
+    try {
+      const result = await apiService.createGiftOrder({
+        abayaId: abaya.id,
+        recipientName: giftDetails.recipientName.trim(),
+        recipientPhone: giftDetails.recipientPhone.trim(),
+        message: giftDetails.message.trim() || undefined,
+        notifyNow: giftDetails.notifyNow,
+      });
+      setGiftOrderResult(result);
+      setGiftStep('success');
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error || 'Failed to create gift order');
+    } finally {
+      setGiftLoading(false);
+    }
+  };
+
+  const closeGiftModal = () => {
+    setShowGiftModal(false);
+    setGiftStep('form');
+    setGiftOrderResult(null);
   };
 
   const formatPrice = (price: number) => {
@@ -177,64 +232,179 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
         visible={showGiftModal}
         animationType="slide"
         transparent={true}
-        onRequestClose={() => setShowGiftModal(false)}
+        onRequestClose={closeGiftModal}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Gift This Abaya</Text>
-              <TouchableOpacity onPress={() => setShowGiftModal(false)}>
+              <Text style={styles.modalTitle}>
+                {giftStep === 'form' && 'Gift This Abaya'}
+                {giftStep === 'confirm' && 'Confirm Gift'}
+                {giftStep === 'success' && 'Gift Sent!'}
+              </Text>
+              <TouchableOpacity onPress={closeGiftModal}>
                 <Text style={styles.modalClose}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Recipient Name</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter name"
-                placeholderTextColor="#666"
-                value={giftDetails.recipientName}
-                onChangeText={(text) =>
-                  setGiftDetails({ ...giftDetails, recipientName: text })
-                }
-              />
-            </View>
+            {giftStep === 'form' && (
+              <>
+                <View style={styles.giftAbayaPreview}>
+                  <Image
+                    source={{ uri: abaya.images[0] }}
+                    style={styles.giftAbayaImage}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.giftAbayaInfo}>
+                    <Text style={styles.giftAbayaName}>{abaya.name}</Text>
+                    <Text style={styles.giftAbayaPrice}>{formatPrice(abaya.price)}</Text>
+                  </View>
+                </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Phone or Email</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter contact"
-                placeholderTextColor="#666"
-                value={giftDetails.recipientContact}
-                onChangeText={(text) =>
-                  setGiftDetails({ ...giftDetails, recipientContact: text })
-                }
-              />
-            </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Recipient Name</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter name"
+                    placeholderTextColor="#666"
+                    value={giftDetails.recipientName}
+                    onChangeText={(text) =>
+                      setGiftDetails({ ...giftDetails, recipientName: text })
+                    }
+                  />
+                </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Personal Message (Optional)</Text>
-              <TextInput
-                style={[styles.input, styles.textArea]}
-                placeholder="Add a personal note..."
-                placeholderTextColor="#666"
-                multiline
-                numberOfLines={3}
-                value={giftDetails.message}
-                onChangeText={(text) =>
-                  setGiftDetails({ ...giftDetails, message: text })
-                }
-              />
-            </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Recipient Phone (UAE)</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="+971 50 123 4567"
+                    placeholderTextColor="#666"
+                    keyboardType="phone-pad"
+                    value={giftDetails.recipientPhone}
+                    onChangeText={(text) =>
+                      setGiftDetails({ ...giftDetails, recipientPhone: text })
+                    }
+                  />
+                </View>
 
-            <TouchableOpacity
-              style={styles.modalButton}
-              onPress={() => setShowGiftModal(false)}
-            >
-              <Text style={styles.modalButtonText}>Send Gift</Text>
-            </TouchableOpacity>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Personal Message (Optional)</Text>
+                  <TextInput
+                    style={[styles.input, styles.textArea]}
+                    placeholder="Add a personal note..."
+                    placeholderTextColor="#666"
+                    multiline
+                    numberOfLines={3}
+                    value={giftDetails.message}
+                    onChangeText={(text) =>
+                      setGiftDetails({ ...giftDetails, message: text })
+                    }
+                  />
+                </View>
+
+                <View style={styles.toggleRow}>
+                  <View style={styles.toggleInfo}>
+                    <Text style={styles.toggleLabel}>Send SMS Now</Text>
+                    <Text style={styles.toggleHint}>Recipient will receive sizing form link</Text>
+                  </View>
+                  <Switch
+                    value={giftDetails.notifyNow}
+                    onValueChange={(value) =>
+                      setGiftDetails({ ...giftDetails, notifyNow: value })
+                    }
+                    trackColor={{ false: '#333', true: '#FFD700' }}
+                    thumbColor={giftDetails.notifyNow ? '#FFF' : '#999'}
+                  />
+                </View>
+
+                <TouchableOpacity
+                  style={styles.modalButton}
+                  onPress={handleGiftContinue}
+                >
+                  <Text style={styles.modalButtonText}>Continue</Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {giftStep === 'confirm' && (
+              <>
+                <View style={styles.confirmSection}>
+                  <Text style={styles.confirmLabel}>Sending to:</Text>
+                  <Text style={styles.confirmValue}>{giftDetails.recipientName}</Text>
+                  <Text style={styles.confirmPhone}>{giftDetails.recipientPhone}</Text>
+                </View>
+
+                <View style={styles.confirmSection}>
+                  <Text style={styles.confirmLabel}>Item:</Text>
+                  <Text style={styles.confirmValue}>{abaya.name}</Text>
+                  <Text style={styles.confirmPrice}>{formatPrice(abaya.price)}</Text>
+                </View>
+
+                {giftDetails.message ? (
+                  <View style={styles.confirmSection}>
+                    <Text style={styles.confirmLabel}>Your Message:</Text>
+                    <Text style={styles.confirmMessage}>"{giftDetails.message}"</Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.infoBox}>
+                  <Text style={styles.infoIcon}>📱</Text>
+                  <Text style={styles.infoText}>
+                    {giftDetails.notifyNow
+                      ? 'An SMS will be sent with a link to submit measurements. No account required.'
+                      : 'You can send the sizing link later from your gift orders.'}
+                  </Text>
+                </View>
+
+                <View style={styles.confirmButtons}>
+                  <TouchableOpacity
+                    style={styles.backButton}
+                    onPress={() => setGiftStep('form')}
+                  >
+                    <Text style={styles.backButtonText}>Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.confirmBtn, giftLoading && styles.disabledButton]}
+                    onPress={handleGiftSubmit}
+                    disabled={giftLoading}
+                  >
+                    {giftLoading ? (
+                      <ActivityIndicator color="#000" />
+                    ) : (
+                      <Text style={styles.modalButtonText}>Send Gift</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+
+            {giftStep === 'success' && (
+              <>
+                <View style={styles.successIcon}>
+                  <Text style={styles.successEmoji}>🎁</Text>
+                </View>
+
+                <Text style={styles.successTitle}>Gift Order Created!</Text>
+                <Text style={styles.successText}>
+                  {giftDetails.notifyNow
+                    ? `${giftDetails.recipientName} will receive an SMS with a link to submit their measurements.`
+                    : `Your gift order has been created. Send the sizing link to ${giftDetails.recipientName} when you're ready.`}
+                </Text>
+
+                <View style={styles.orderInfo}>
+                  <Text style={styles.orderLabel}>Order ID:</Text>
+                  <Text style={styles.orderValue}>{giftOrderResult?.order?.id?.slice(0, 8)}...</Text>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.modalButton}
+                  onPress={closeGiftModal}
+                >
+                  <Text style={styles.modalButtonText}>Done</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </View>
       </Modal>
@@ -559,5 +729,166 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     letterSpacing: 1,
+  },
+  giftAbayaPreview: {
+    flexDirection: 'row',
+    backgroundColor: '#1a1a1a',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 20,
+  },
+  giftAbayaImage: {
+    width: 60,
+    height: 80,
+    borderRadius: 8,
+    backgroundColor: '#333',
+  },
+  giftAbayaInfo: {
+    flex: 1,
+    marginLeft: 12,
+    justifyContent: 'center',
+  },
+  giftAbayaName: {
+    fontSize: 15,
+    color: '#FFF',
+    fontWeight: '400',
+    marginBottom: 4,
+  },
+  giftAbayaPrice: {
+    fontSize: 14,
+    color: '#FFD700',
+    fontWeight: '400',
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#1a1a1a',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  toggleInfo: {
+    flex: 1,
+  },
+  toggleLabel: {
+    fontSize: 15,
+    color: '#FFF',
+    fontWeight: '400',
+    marginBottom: 4,
+  },
+  toggleHint: {
+    fontSize: 12,
+    color: '#666',
+  },
+  confirmSection: {
+    backgroundColor: '#1a1a1a',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+  },
+  confirmLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 4,
+    letterSpacing: 0.5,
+  },
+  confirmValue: {
+    fontSize: 16,
+    color: '#FFF',
+    fontWeight: '400',
+  },
+  confirmPhone: {
+    fontSize: 14,
+    color: '#999',
+    marginTop: 2,
+  },
+  confirmPrice: {
+    fontSize: 15,
+    color: '#FFD700',
+    marginTop: 4,
+  },
+  confirmMessage: {
+    fontSize: 14,
+    color: '#999',
+    fontStyle: 'italic',
+    marginTop: 4,
+    lineHeight: 20,
+  },
+  infoBox: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 215, 0, 0.3)',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  infoIcon: {
+    fontSize: 20,
+    marginRight: 12,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#999',
+    lineHeight: 20,
+  },
+  confirmButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  confirmBtn: {
+    flex: 1,
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  successIcon: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  successEmoji: {
+    fontSize: 64,
+  },
+  successTitle: {
+    fontSize: 22,
+    color: '#FFD700',
+    fontWeight: '400',
+    textAlign: 'center',
+    marginBottom: 12,
+    letterSpacing: 1,
+  },
+  successText: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+    paddingHorizontal: 20,
+  },
+  orderInfo: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#1a1a1a',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  orderLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginRight: 8,
+  },
+  orderValue: {
+    fontSize: 14,
+    color: '#FFF',
+    fontFamily: 'monospace',
+  },
+  backButtonText: {
+    color: '#FFD700',
+    fontSize: 16,
+    fontWeight: '400',
   },
 });

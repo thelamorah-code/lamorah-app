@@ -195,5 +195,41 @@ export const apiService = {
       isMostSaved: apiAbaya.isMostSaved,
       isMostGifted: apiAbaya.isMostGifted,
     };
+  },
+
+  async createGiftOrder(data: {
+    abayaId: string;
+    recipientName: string;
+    recipientPhone: string;
+    message?: string;
+    notifyNow?: boolean;
+    stripeSessionId?: string;
+    stripePaymentId?: string;
+  }) {
+    const response = await api.post('/api/gifts', data);
+    return response.data;
+  },
+
+  async getGiftSizingInfo(token: string) {
+    const response = await api.get(`/api/gifts/sizing/${token}`);
+    return response.data;
+  },
+
+  async submitGiftMeasurements(token: string, data: {
+    height?: number;
+    bust?: number;
+    shoulder?: number;
+    sleeve?: number;
+    length?: number;
+    notes?: string;
+    photoUrl?: string;
+  }) {
+    const response = await api.post(`/api/gifts/sizing/${token}`, data);
+    return response.data;
+  },
+
+  async getMyGifts() {
+    const response = await api.get('/api/gifts/my-gifts');
+    return response.data;
   }
 };
