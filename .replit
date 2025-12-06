@@ -31,7 +31,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd abaya-swipe && npx serve dist -l tcp://0.0.0.0:5000"
+args = "cd abaya-swipe && node server.js"
 waitForPort = 5000
 
 [[workflows.workflow]]
