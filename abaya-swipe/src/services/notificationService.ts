@@ -35,7 +35,7 @@ export class NotificationService {
 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
-        name: 'default',
+        name: 'THE LAMORAH',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#FFD700',
@@ -48,12 +48,11 @@ export class NotificationService {
   static async scheduleDailyNotification(): Promise<void> {
     await Notifications.cancelAllScheduledNotificationsAsync();
 
-    const weather = await WeatherService.getCurrentWeather(0, 0);
-    const message = weather?.recommendation || 'Check out today\'s abaya recommendations!';
+    const message = await WeatherService.getNotificationMessage();
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: '☀️ Good Morning!',
+        title: 'THE LAMORAH',
         body: message,
         data: { type: 'daily_recommendation' },
       },

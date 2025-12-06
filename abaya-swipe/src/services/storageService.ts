@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Abaya, UserPreferences, SwipeData } from '../types';
+import { Abaya, UserPreferences, SwipeData, UserSettings } from '../types';
 
 const LIKED_ABAYAS_KEY = '@liked_abayas';
 const USER_PREFERENCES_KEY = '@user_preferences';
 const SWIPE_HISTORY_KEY = '@swipe_history';
+const USER_SETTINGS_KEY = '@user_settings';
 
 export const storageService = {
   async getLikedAbayas(): Promise<Abaya[]> {
@@ -39,6 +40,16 @@ export const storageService = {
     }
   },
 
+  async isAbayaLiked(abayaId: string): Promise<boolean> {
+    try {
+      const likedAbayas = await this.getLikedAbayas();
+      return likedAbayas.some(a => a.id === abayaId);
+    } catch (error) {
+      console.error('Error checking liked status:', error);
+      return false;
+    }
+  },
+
   async getUserPreferences(): Promise<UserPreferences> {
     try {
       const data = await AsyncStorage.getItem(USER_PREFERENCES_KEY);
@@ -46,7 +57,8 @@ export const storageService = {
         likedColors: {},
         likedStyles: {},
         likedBrands: {},
-        priceRange: { min: 0, max: 1000 },
+        likedCategories: {},
+        priceRange: { min: 0, max: 5000 },
         totalSwipes: 0,
         totalLikes: 0
       };
@@ -56,7 +68,8 @@ export const storageService = {
         likedColors: {},
         likedStyles: {},
         likedBrands: {},
-        priceRange: { min: 0, max: 1000 },
+        likedCategories: {},
+        priceRange: { min: 0, max: 5000 },
         totalSwipes: 0,
         totalLikes: 0
       };
@@ -74,6 +87,7 @@ export const storageService = {
         prefs.likedColors[abaya.color] = (prefs.likedColors[abaya.color] || 0) + 1;
         prefs.likedStyles[abaya.style] = (prefs.likedStyles[abaya.style] || 0) + 1;
         prefs.likedBrands[abaya.brand] = (prefs.likedBrands[abaya.brand] || 0) + 1;
+        prefs.likedCategories[abaya.category] = (prefs.likedCategories[abaya.category] || 0) + 1;
       }
       
       await AsyncStorage.setItem(USER_PREFERENCES_KEY, JSON.stringify(prefs));
@@ -102,11 +116,86 @@ export const storageService = {
     }
   },
 
+  async getUserSettings(): Promise<UserSettings> {
+    try {
+      const data = await AsyncStorage.getItem(USER_SETTINGS_KEY);
+      return data ? JSON.parse(data) : {
+        emirate: null,
+        hasSeenTutorial: false,
+        hasCompletedOnboarding: false,
+        morningNotificationsEnabled: true
+      };
+    } catch (error) {
+      console.error('Error getting user settings:', error);
+      return {
+        emirate: null,
+        hasSeenTutorial: false,
+        hasCompletedOnboarding: false,
+        morningNotificationsEnabled: true
+      };
+    }
+  },
+
+  async updateUserSettings(updates: Partial<UserSettings>): Promise<void> {
+    try {
+      const settings = await this.getUserSettings();
+      const newSettings = { ...settings, ...updates };
+      await AsyncStorage.setItem(USER_SETTINGS_KEY, JSON.stringify(newSettings));
+    } catch (error) {
+      console.error('Error updating user settings:', error);
+    }
+  },
+
+  async setEmirate(emirate: string): Promise<void> {
+    await this.updateUserSettings({ emirate });
+  },
+
+  async getEmirate(): Promise<string | null> {
+    const settings = await this.getUserSettings();
+    return settings.emirate;
+  },
+
+  async setHasSeenTutorial(seen: boolean): Promise<void> {
+    await this.updateUserSettings({ hasSeenTutorial: seen });
+  },
+
+  async getHasSeenTutorial(): Promise<boolean> {
+    const settings = await this.getUserSettings();
+    return settings.hasSeenTutorial;
+  },
+
+  async setOnboardingComplete(complete: boolean): Promise<void> {
+    await this.updateUserSettings({ hasCompletedOnboarding: complete });
+  },
+
+  async hasCompletedOnboarding(): Promise<boolean> {
+    const settings = await this.getUserSettings();
+    return settings.hasCompletedOnboarding;
+  },
+
+  async setMorningNotifications(enabled: boolean): Promise<void> {
+    await this.updateUserSettings({ morningNotificationsEnabled: enabled });
+  },
+
+  async getMorningNotificationsEnabled(): Promise<boolean> {
+    const settings = await this.getUserSettings();
+    return settings.morningNotificationsEnabled;
+  },
+
   async clearAllData(): Promise<void> {
     try {
-      await AsyncStorage.multiRemove([LIKED_ABAYAS_KEY, USER_PREFERENCES_KEY, SWIPE_HISTORY_KEY]);
+      await AsyncStorage.multiRemove([
+        LIKED_ABAYAS_KEY, 
+        USER_PREFERENCES_KEY, 
+        SWIPE_HISTORY_KEY,
+        USER_SETTINGS_KEY
+      ]);
     } catch (error) {
       console.error('Error clearing data:', error);
     }
+  },
+
+  async logout(): Promise<void> {
+    await this.clearAllData();
   }
 };

@@ -3,27 +3,40 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
+  SafeAreaView,
+  ScrollView,
+  Switch,
   Alert,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { AIRecommendationService } from '../services/aiRecommendationService';
-import { TrendAnalysisService } from '../services/trendAnalysisService';
-import { NotificationService } from '../services/notificationService';
 import { storageService } from '../services/storageService';
-import { TrendData } from '../types';
+import { UserPreferences, UserSettings } from '../types';
 
-export const ProfileScreen: React.FC = () => {
-  const [insights, setInsights] = useState({
-    favoriteColor: 'None yet',
-    favoriteStyle: 'None yet',
-    favoriteBrand: 'None yet',
-    avgPrice: 0,
-    likeRate: 0,
+const EMIRATES_MAP: { [key: string]: string } = {
+  'dubai': 'Dubai',
+  'abu-dhabi': 'Abu Dhabi',
+  'sharjah': 'Sharjah',
+  'ajman': 'Ajman',
+  'ras-al-khaimah': 'Ras Al Khaimah',
+  'fujairah': 'Fujairah',
+  'umm-al-quwain': 'Umm Al Quwain',
+  'al-ain': 'Al Ain',
+};
+
+interface ProfileScreenProps {
+  navigation: any;
+}
+
+export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
+  const [settings, setSettings] = useState<UserSettings>({
+    emirate: null,
+    hasSeenTutorial: false,
+    hasCompletedOnboarding: true,
+    morningNotificationsEnabled: true,
   });
-  const [trends, setTrends] = useState<TrendData[]>([]);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [preferences, setPreferences] = useState<UserPreferences | null>(null);
+  const [savedCount, setSavedCount] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -32,164 +45,143 @@ export const ProfileScreen: React.FC = () => {
   );
 
   const loadData = async () => {
-    const userInsights = await AIRecommendationService.getUserInsights();
-    setInsights(userInsights);
-
-    const trendData = await TrendAnalysisService.analyzeTrends();
-    setTrends(trendData.slice(0, 5));
+    const userSettings = await storageService.getUserSettings();
+    const userPrefs = await storageService.getUserPreferences();
+    const liked = await storageService.getLikedAbayas();
+    
+    setSettings(userSettings);
+    setPreferences(userPrefs);
+    setSavedCount(liked.length);
   };
 
-  const handleToggleNotifications = async () => {
-    if (!notificationsEnabled) {
-      const granted = await NotificationService.requestPermissions();
-      if (granted) {
-        await NotificationService.scheduleDailyNotification();
-        setNotificationsEnabled(true);
-        Alert.alert(
-          'Notifications Enabled',
-          'You will receive daily abaya recommendations every morning at 8 AM!'
-        );
-      } else {
-        Alert.alert(
-          'Permission Denied',
-          'Please enable notifications in your device settings.'
-        );
-      }
-    } else {
-      await NotificationService.cancelAllNotifications();
-      setNotificationsEnabled(false);
-      Alert.alert('Notifications Disabled', 'Daily recommendations turned off.');
-    }
+  const handleNotificationToggle = async (value: boolean) => {
+    await storageService.setMorningNotifications(value);
+    setSettings({ ...settings, morningNotificationsEnabled: value });
   };
 
-  const handleClearData = () => {
+  const handleChangeEmirate = () => {
+    navigation.navigate('EmirateSelection');
+  };
+
+  const handleLogout = () => {
     Alert.alert(
-      'Clear All Data',
-      'This will delete all your liked abayas, preferences, and swipe history. This action cannot be undone.',
+      'Log Out',
+      'Are you sure you want to log out? Your saved abayas will be cleared.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Clear',
+          text: 'Log Out',
           style: 'destructive',
           onPress: async () => {
-            await storageService.clearAllData();
-            loadData();
-            Alert.alert('Success', 'All data has been cleared.');
+            await storageService.logout();
+            navigation.reset({
+              index: 0,
+              routes: [{ name: 'Splash' }],
+            });
           },
         },
       ]
     );
   };
 
+  const getTopCategory = (): string => {
+    if (!preferences || !preferences.likedCategories) return 'No data yet';
+    const categories = Object.entries(preferences.likedCategories) as [string, number][];
+    if (categories.length === 0) return 'No data yet';
+    categories.sort((a, b) => b[1] - a[1]);
+    return categories[0][0];
+  };
+
+  const getEmirateDisplay = (): string => {
+    if (!settings.emirate) return 'Not set';
+    return EMIRATES_MAP[settings.emirate] || settings.emirate;
+  };
+
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Profile & Insights</Text>
+        <Text style={styles.logo}>THE LAMORAH</Text>
+        <Text style={styles.title}>Profile</Text>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your Preferences</Text>
+          <View style={styles.avatarContainer}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>👤</Text>
+            </View>
+            <Text style={styles.userName}>Lamorah User</Text>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Location</Text>
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={handleChangeEmirate}
+          >
+            <View>
+              <Text style={styles.settingLabel}>Emirate</Text>
+              <Text style={styles.settingValue}>{getEmirateDisplay()}</Text>
+            </View>
+            <Text style={styles.settingArrow}>→</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Notifications</Text>
+          <View style={styles.settingRow}>
+            <View>
+              <Text style={styles.settingLabel}>Morning weather suggestions</Text>
+              <Text style={styles.settingSubtext}>
+                Daily abaya recommendations based on weather
+              </Text>
+            </View>
+            <Switch
+              value={settings.morningNotificationsEnabled}
+              onValueChange={handleNotificationToggle}
+              trackColor={{ false: '#333', true: '#FFD700' }}
+              thumbColor="#FFF"
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Your Insights</Text>
+          
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Favorite Color</Text>
-              <Text style={styles.statValue}>{insights.favoriteColor}</Text>
+              <Text style={styles.statNumber}>{savedCount}</Text>
+              <Text style={styles.statLabel}>Abayas Saved</Text>
             </View>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Favorite Style</Text>
-              <Text style={styles.statValue}>{insights.favoriteStyle}</Text>
+              <Text style={styles.statNumber}>{preferences?.totalSwipes || 0}</Text>
+              <Text style={styles.statLabel}>Total Swipes</Text>
             </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Favorite Brand</Text>
-              <Text style={styles.statValue}>{insights.favoriteBrand}</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Avg Price</Text>
-              <Text style={styles.statValue}>
-                ${insights.avgPrice.toFixed(0)}
-              </Text>
-            </View>
+          </View>
+
+          <View style={styles.insightRow}>
+            <Text style={styles.insightLabel}>Most saved category</Text>
+            <Text style={styles.insightValue}>{getTopCategory()}</Text>
           </View>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Activity Stats</Text>
-          <View style={styles.activityCard}>
-            <Text style={styles.activityLabel}>Like Rate</Text>
-            <View style={styles.progressBar}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { width: `${insights.likeRate}%` },
-                ]}
-              />
-            </View>
-            <Text style={styles.activityValue}>
-              {insights.likeRate.toFixed(1)}%
-            </Text>
-          </View>
+          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+            <Text style={styles.logoutText}>Log Out</Text>
+          </TouchableOpacity>
         </View>
 
-        {trends.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Trending Styles</Text>
-            {trends.map((trend) => (
-              <View key={trend.style} style={styles.trendCard}>
-                <Text style={styles.trendEmoji}>
-                  {TrendAnalysisService.getTrendEmoji(trend.trend)}
-                </Text>
-                <View style={styles.trendInfo}>
-                  <Text style={styles.trendStyle}>{trend.style}</Text>
-                  <Text style={styles.trendLabel}>
-                    {trend.trend.toUpperCase()}
-                  </Text>
-                </View>
-                <Text style={styles.trendScore}>{trend.count}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Settings</Text>
-          <TouchableOpacity
-            style={styles.settingCard}
-            onPress={handleToggleNotifications}
-          >
-            <View style={styles.settingInfo}>
-              <Text style={styles.settingTitle}>Daily Notifications</Text>
-              <Text style={styles.settingDescription}>
-                Get morning abaya recommendations based on weather
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.toggle,
-                notificationsEnabled && styles.toggleActive,
-              ]}
-            >
-              <Text style={styles.toggleText}>
-                {notificationsEnabled ? 'ON' : 'OFF'}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.settingCard, styles.dangerCard]}
-            onPress={handleClearData}
-          >
-            <View style={styles.settingInfo}>
-              <Text style={[styles.settingTitle, styles.dangerText]}>
-                Clear All Data
-              </Text>
-              <Text style={styles.settingDescription}>
-                Delete all liked items and preferences
-              </Text>
-            </View>
-          </TouchableOpacity>
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>THE LAMORAH</Text>
+          <Text style={styles.footerSubtext}>Meet Your Abaya.</Text>
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 };
 
@@ -199,153 +191,173 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
+    alignItems: 'center',
+    paddingVertical: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1a1a1a',
+  },
+  logo: {
+    fontSize: 14,
+    fontWeight: '300',
+    color: '#FFD700',
+    letterSpacing: 4,
+    marginBottom: 8,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#FFD700',
+    fontSize: 18,
+    fontWeight: '300',
+    color: '#FFF',
+    letterSpacing: 1,
   },
   content: {
     flex: 1,
-    paddingHorizontal: 20,
+  },
+  scrollContent: {
+    padding: 24,
+    paddingBottom: 100,
   },
   section: {
-    marginBottom: 30,
+    marginBottom: 32,
+  },
+  avatarContainer: {
+    alignItems: 'center',
+    paddingVertical: 20,
+  },
+  avatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#1a1a1a',
+    borderWidth: 2,
+    borderColor: '#FFD700',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  avatarText: {
+    fontSize: 36,
+  },
+  userName: {
+    fontSize: 20,
+    color: '#FFF',
+    fontWeight: '300',
+    letterSpacing: 1,
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '400',
+    letterSpacing: 2,
+    marginBottom: 16,
+    textTransform: 'uppercase',
+  },
+  settingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#111',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#222',
+  },
+  settingLabel: {
+    fontSize: 16,
     color: '#FFF',
-    marginBottom: 15,
+    fontWeight: '300',
+    marginBottom: 4,
+  },
+  settingValue: {
+    fontSize: 14,
+    color: '#FFD700',
+    fontWeight: '300',
+  },
+  settingSubtext: {
+    fontSize: 13,
+    color: '#666',
+    marginTop: 4,
+    maxWidth: 250,
+  },
+  settingArrow: {
+    fontSize: 20,
+    color: '#FFD700',
   },
   statsGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+    gap: 16,
+    marginBottom: 16,
   },
   statCard: {
-    backgroundColor: '#1A1A1A',
-    borderWidth: 1,
-    borderColor: '#333',
+    flex: 1,
+    backgroundColor: '#111',
+    padding: 20,
     borderRadius: 12,
-    padding: 15,
-    width: '48%',
+    borderWidth: 1,
+    borderColor: '#222',
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 32,
+    color: '#FFD700',
+    fontWeight: '300',
+    marginBottom: 8,
   },
   statLabel: {
     fontSize: 12,
-    color: '#999',
-    marginBottom: 6,
+    color: '#666',
+    fontWeight: '300',
+    letterSpacing: 0.5,
   },
-  statValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#FFD700',
-  },
-  activityCard: {
-    backgroundColor: '#1A1A1A',
-    borderWidth: 1,
-    borderColor: '#333',
-    borderRadius: 12,
-    padding: 20,
-  },
-  activityLabel: {
-    fontSize: 16,
-    color: '#FFF',
-    marginBottom: 10,
-  },
-  progressBar: {
-    height: 10,
-    backgroundColor: '#333',
-    borderRadius: 5,
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#FFD700',
-  },
-  activityValue: {
-    fontSize: 14,
-    color: '#FFD700',
-    textAlign: 'right',
-  },
-  trendCard: {
+  insightRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1A1A1A',
-    borderWidth: 1,
-    borderColor: '#333',
-    borderRadius: 12,
-    padding: 15,
-    marginBottom: 10,
-  },
-  trendEmoji: {
-    fontSize: 24,
-    marginRight: 15,
-  },
-  trendInfo: {
-    flex: 1,
-  },
-  trendStyle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
-    marginBottom: 4,
-  },
-  trendLabel: {
-    fontSize: 12,
-    color: '#999',
-  },
-  trendScore: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#FFD700',
-  },
-  settingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#1A1A1A',
+    alignItems: 'center',
+    backgroundColor: '#111',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#222',
+  },
+  insightLabel: {
+    fontSize: 14,
+    color: '#999',
+    fontWeight: '300',
+  },
+  insightValue: {
+    fontSize: 14,
+    color: '#FFD700',
+    fontWeight: '400',
+  },
+  logoutButton: {
+    paddingVertical: 16,
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: '#333',
     borderRadius: 12,
-    padding: 20,
-    marginBottom: 12,
   },
-  dangerCard: {
-    borderColor: '#E53935',
-  },
-  settingInfo: {
-    flex: 1,
-  },
-  settingTitle: {
+  logoutText: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
+    color: '#FF6B6B',
+    fontWeight: '400',
+    letterSpacing: 1,
+  },
+  footer: {
+    alignItems: 'center',
+    marginTop: 40,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#1a1a1a',
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#333',
+    fontWeight: '300',
+    letterSpacing: 4,
     marginBottom: 4,
   },
-  settingDescription: {
-    fontSize: 14,
-    color: '#999',
-  },
-  dangerText: {
-    color: '#E53935',
-  },
-  toggle: {
-    backgroundColor: '#333',
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderRadius: 15,
-  },
-  toggleActive: {
-    backgroundColor: '#FFD700',
-  },
-  toggleText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#000',
+  footerSubtext: {
+    fontSize: 10,
+    color: '#333',
+    fontWeight: '300',
   },
 });

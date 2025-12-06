@@ -1,3 +1,5 @@
+export type AbayaCategory = 'Everyday' | 'Occasion' | 'Travel' | 'Couture';
+
 export interface Abaya {
   id: string;
   name: string;
@@ -6,6 +8,7 @@ export interface Abaya {
   fabric: string;
   color: string;
   style: string;
+  category: AbayaCategory;
   description: string;
   images: string[];
   tags: string[];
@@ -15,6 +18,7 @@ export interface UserPreferences {
   likedColors: { [key: string]: number };
   likedStyles: { [key: string]: number };
   likedBrands: { [key: string]: number };
+  likedCategories: { [key: string]: number };
   priceRange: { min: number; max: number };
   totalSwipes: number;
   totalLikes: number;
@@ -36,5 +40,13 @@ export interface TrendData {
 export interface Filters {
   colors: string[];
   styles: string[];
+  categories: AbayaCategory[];
   priceRange: { min: number; max: number };
+}
+
+export interface UserSettings {
+  emirate: string | null;
+  hasSeenTutorial: boolean;
+  hasCompletedOnboarding: boolean;
+  morningNotificationsEnabled: boolean;
 }

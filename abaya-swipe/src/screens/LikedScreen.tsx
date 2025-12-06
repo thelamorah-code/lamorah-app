@@ -3,107 +3,96 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   TouchableOpacity,
+  FlatList,
   Image,
-  Alert,
+  SafeAreaView,
+  Dimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Abaya } from '../types';
 import { storageService } from '../services/storageService';
+
+const { width } = Dimensions.get('window');
+const CARD_WIDTH = (width - 48) / 2;
 
 interface LikedScreenProps {
   navigation: any;
 }
 
 export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
-  const [likedAbayas, setLikedAbayas] = useState<Abaya[]>([]);
+  const [savedAbayas, setSavedAbayas] = useState<Abaya[]>([]);
 
   useFocusEffect(
     useCallback(() => {
-      loadLikedAbayas();
+      loadSavedAbayas();
     }, [])
   );
 
-  const loadLikedAbayas = async () => {
-    const abayas = await storageService.getLikedAbayas();
-    setLikedAbayas(abayas);
+  const loadSavedAbayas = async () => {
+    const liked = await storageService.getLikedAbayas();
+    setSavedAbayas(liked);
   };
 
   const handleRemove = async (abayaId: string) => {
-    Alert.alert(
-      'Remove Abaya',
-      'Are you sure you want to remove this from your liked items?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            await storageService.removeLikedAbaya(abayaId);
-            loadLikedAbayas();
-          },
-        },
-      ]
-    );
+    await storageService.removeLikedAbaya(abayaId);
+    loadSavedAbayas();
   };
 
   const renderItem = ({ item }: { item: Abaya }) => (
     <TouchableOpacity
       style={styles.card}
       onPress={() => navigation.navigate('Detail', { abaya: item })}
+      activeOpacity={0.8}
     >
-      <Image source={{ uri: item.images[0] }} style={styles.image} />
-      <View style={styles.cardContent}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.price}>${item.price}</Text>
-        </View>
-        <Text style={styles.brand}>{item.brand}</Text>
-        <View style={styles.tags}>
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>{item.fabric}</Text>
-          </View>
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>{item.color}</Text>
-          </View>
-        </View>
-      </View>
+      <Image
+        source={{ uri: item.images[0] }}
+        style={styles.cardImage}
+        resizeMode="cover"
+      />
+      <View style={styles.cardOverlay} />
       <TouchableOpacity
         style={styles.removeButton}
         onPress={() => handleRemove(item.id)}
       >
-        <Text style={styles.removeButtonText}>✕</Text>
+        <Text style={styles.removeIcon}>✕</Text>
       </TouchableOpacity>
+      <View style={styles.cardContent}>
+        <Text style={styles.cardName} numberOfLines={1}>
+          {item.name}
+        </Text>
+        <Text style={styles.cardCategory}>{item.category}</Text>
+      </View>
     </TouchableOpacity>
   );
 
-  if (likedAbayas.length === 0) {
-    return (
-      <View style={styles.emptyContainer}>
-        <Text style={styles.emptyIcon}>💛</Text>
-        <Text style={styles.emptyText}>No liked abayas yet</Text>
-        <Text style={styles.emptySubtext}>
-          Start swiping to find your favorites!
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Liked Abayas</Text>
-        <Text style={styles.count}>{likedAbayas.length} items</Text>
+        <Text style={styles.logo}>THE LAMORAH</Text>
+        <Text style={styles.title}>Saved Abayas</Text>
       </View>
-      <FlatList
-        data={likedAbayas}
-        renderItem={renderItem}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        showsVerticalScrollIndicator={false}
-      />
-    </View>
+
+      {savedAbayas.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyIcon}>♡</Text>
+          <Text style={styles.emptyText}>No saved abayas yet</Text>
+          <Text style={styles.emptySubtext}>
+            Start swiping to discover your perfect abaya
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={savedAbayas}
+          renderItem={renderItem}
+          keyExtractor={(item) => item.id}
+          numColumns={2}
+          contentContainerStyle={styles.listContent}
+          columnWrapperStyle={styles.columnWrapper}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+    </SafeAreaView>
   );
 };
 
@@ -113,123 +102,108 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    paddingVertical: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1a1a1a',
+  },
+  logo: {
+    fontSize: 14,
+    fontWeight: '300',
+    color: '#FFD700',
+    letterSpacing: 4,
+    marginBottom: 8,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#FFD700',
+    fontSize: 18,
+    fontWeight: '300',
+    color: '#FFF',
+    letterSpacing: 1,
   },
-  count: {
-    fontSize: 16,
-    color: '#CCC',
+  listContent: {
+    padding: 16,
+    paddingBottom: 100,
   },
-  list: {
-    paddingHorizontal: 20,
-    paddingBottom: 20,
+  columnWrapper: {
+    gap: 16,
+    marginBottom: 16,
   },
   card: {
-    backgroundColor: '#1A1A1A',
-    borderRadius: 15,
-    marginBottom: 15,
+    width: CARD_WIDTH,
+    height: CARD_WIDTH * 1.4,
+    borderRadius: 16,
     overflow: 'hidden',
-    flexDirection: 'row',
+    backgroundColor: '#111',
     borderWidth: 1,
-    borderColor: '#333',
+    borderColor: '#222',
   },
-  image: {
-    width: 120,
-    height: 140,
+  cardImage: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#1a1a1a',
   },
-  cardContent: {
-    flex: 1,
-    padding: 15,
-    justifyContent: 'space-between',
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  name: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#FFF',
-    flex: 1,
-    marginRight: 10,
-  },
-  price: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#FFD700',
-  },
-  brand: {
-    fontSize: 14,
-    color: '#CCC',
-    fontStyle: 'italic',
-    marginTop: 4,
-  },
-  tags: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
-  },
-  tag: {
-    backgroundColor: 'rgba(255, 215, 0, 0.1)',
-    borderWidth: 1,
-    borderColor: '#FFD700',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  tagText: {
-    color: '#FFD700',
-    fontSize: 10,
-    fontWeight: '600',
+  cardOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
   },
   removeButton: {
     position: 'absolute',
     top: 10,
     right: 10,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
   },
-  removeButtonText: {
-    color: '#E5E5E5',
-    fontSize: 18,
-    fontWeight: 'bold',
+  removeIcon: {
+    fontSize: 14,
+    color: '#FFF',
+  },
+  cardContent: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+  },
+  cardName: {
+    fontSize: 14,
+    fontWeight: '300',
+    color: '#FFF',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  cardCategory: {
+    fontSize: 11,
+    color: '#FFD700',
+    fontWeight: '300',
+    letterSpacing: 1,
   },
   emptyContainer: {
     flex: 1,
-    backgroundColor: '#000',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 40,
   },
   emptyIcon: {
-    fontSize: 64,
+    fontSize: 60,
+    color: '#333',
     marginBottom: 20,
   },
   emptyText: {
-    fontSize: 24,
-    fontWeight: 'bold',
+    fontSize: 20,
     color: '#FFF',
-    marginBottom: 10,
+    fontWeight: '300',
+    marginBottom: 12,
+    textAlign: 'center',
   },
   emptySubtext: {
-    fontSize: 16,
-    color: '#CCC',
+    fontSize: 14,
+    color: '#666',
     textAlign: 'center',
+    lineHeight: 22,
   },
 });

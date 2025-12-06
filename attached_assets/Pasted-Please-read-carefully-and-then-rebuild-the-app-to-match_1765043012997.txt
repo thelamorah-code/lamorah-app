@@ -1,0 +1,388 @@
+Please read carefully and then rebuild the app to match this full spec
+
+I already have an Expo React Native app called Abaya Swipe.
+I want you to keep the current codebase and architecture, but redesign and adjust it to match this product vision:
+
+1. Brand & Overall Concept
+
+Brand name: THE LAMORAH
+
+Tagline: “Meet Your Abaya.”
+
+Overall idea: a swipe-based discovery app for abayas, not a dating app and not a standard e-commerce catalog.
+
+Target users: Muslim women, many of whom may not be familiar with dating apps, so gestures must be guided clearly.
+
+Color & style:
+
+Dark / black background
+
+Gold and white as primary accent colors
+
+Clean, minimal, luxury feel, no clutter, no heavy gradients
+
+2. App Flow (screen order)
+
+Reorganize the app into this flow:
+
+Splash / Intro
+
+Centered logo text: THE LAMORAH
+
+Under it: “Meet Your Abaya.”
+
+Login Screen
+
+Short title: “Welcome to THE LAMORAH”
+
+Subtitle: “Sign in to meet your next abaya.”
+
+Two main login options (for now they can be mocked / non-functional, but UI must be ready):
+
+Continue with Facebook (primary button)
+
+Continue with phone number (secondary button)
+
+At the bottom: small text link for Terms & Conditions and Privacy Policy (for now they can navigate to simple placeholder screens).
+
+Emirate Selection Screen (immediately after successful login)
+
+Title: “Where are you based?”
+
+Subtitle: “This helps us send the right weather-based abaya suggestions.”
+
+Show a grid or list of tappable buttons for:
+
+Dubai
+
+Abu Dhabi
+
+Sharjah
+
+Ajman
+
+Ras Al Khaimah
+
+Fujairah
+
+Umm Al Quwain
+
+(Optionally Al Ain if you like)
+
+When user taps one, store this emirate in local storage (and in whatever state is already used by the weather service).
+
+At the bottom add a small note:
+
+“Used only for weather suggestions. We do not track your live location.”
+
+Button: Continue → goes to the main Swipe Feed.
+
+This screen should appear only once unless the user changes emirate later from Profile.
+
+Main App Shell
+
+From now on, use:
+
+A top bar and a bottom tab bar.
+
+Top bar on main swipe screen:
+
+Left: text logo THE LAMORAH
+
+Under it in small text: “Meet Your Abaya.”
+
+Right side: two small icon buttons:
+
+“Explore Collections” (icon can be a grid or folders)
+
+“Refresh Feed” (icon can be refresh/rotate arrows)
+
+Bottom tab bar with 3 tabs:
+
+Swipe (default)
+
+Saved
+
+Profile
+
+3. Swipe Screen (Core experience)
+
+This is the default home after setup.
+
+3.1 Card content
+
+Each abaya card should be very clean:
+
+Large abaya image (no face, minimal background)
+
+Under the image, only one line of text:
+
+The abaya name, which already includes the material, e.g.:
+
+“Fuwa Layered Elegance”
+
+“Neda Straight Flow”
+
+“Raw Silk Modern Classic”
+
+No description, no price, no details on the swipe screen itself.
+
+3.2 Actions & icons
+
+We want a smart but minimal icon system:
+
+Visible icons under the card, centered horizontally:
+
+✖ Skip (left)
+
+❤️ Save (center)
+
+👁 Reveal (right)
+
+Gestures and behaviors:
+
+Swipe right → Save (same as pressing ❤️)
+
+Swipe left → Skip (same as pressing ✖)
+
+Double-tap on the card image → Save
+
+Show a subtle, small heart burst animation (not huge, not pink – keep it neutral/luxury, e.g. white or gold), which appears and fades quickly.
+
+When saved by any method:
+
+Show a tiny overlay near the top of the card saying “Saved” in soft gold that fades out.
+
+When skipped:
+
+Optional small overlay saying “Skipped” in soft white/grey that fades.
+
+The 👁 Reveal icon opens the Detail screen for that abaya (see section 4).
+
+3.3 First-time swipe tutorial overlay
+
+Because many users may not know swipe conventions, add a one-time onboarding overlay on the swipe screen:
+
+Semi-transparent dark overlay with simple text:
+
+Option B wording (more polished):
+
+“Save designs by swiping right.”
+“Swipe left to skip styles.”
+“Tap the eye icon to view details.”
+
+Show this the first time the user lands on the Swipe screen (after emirate selection).
+
+It should:
+
+disappear automatically after ~3–4 seconds or
+
+disappear immediately when user performs their first swipe or taps “Got it” (you can add a small “Got it” button if you prefer).
+
+Do not show this again on future visits (store a flag in local storage).
+
+3.4 Feed logic
+
+For now, keep the backend logic lightweight:
+
+The swipe feed should initially show a mixed/random selection of abayas from all categories (not restricted by category).
+
+Over time, you can use the existing AI/trend service skeleton to filter by user preferences, but for now we just need the structure to support:
+
+Random / mixed feed
+
+In future: ability to bias by liked materials / styles.
+
+The Refresh icon in the top bar should:
+
+Reload / reshuffle the current deck of abayas (get a new random order, possibly including some new items).
+
+4. Detail / Reveal Screen (after tapping 👁)
+
+When the user taps 👁 Reveal or otherwise opens the details:
+
+Show:
+
+Large abaya image (or carousel, using existing code if available)
+
+Name (same as on card)
+
+Material
+
+Price
+
+Optional short description
+
+Available sizes or a Custom Size form
+
+At minimum, include text fields such as “Height,” “Sleeve length,” “Notes”, etc.
+
+Buttons:
+
+Save / Unsave (heart)
+
+Buy / Order now
+
+Gift this abaya (🎁)
+
+Gift flow (can be simple for now)
+
+Tapping “Gift this abaya” opens a simple screen or modal where:
+
+User can enter recipient name + phone/email
+
+Optional message field
+
+This doesn’t need real payment integration yet – just structure the UI and state.
+
+5. Explore Collections Screen (optional but important)
+
+This should be accessible from the top bar “Explore Collections” icon while on the swipe tab.
+
+Do not force the user to pick a category before they start swiping; this is an optional exploration screen.
+
+On this screen, show 4 large category cards:
+
+Everyday
+
+Subtitle: “Timeless daily styles”
+
+Occasion
+
+Subtitle: “Styles for your special moments”
+
+Travel
+
+Subtitle: “Comfort meets elegance”
+
+Couture
+
+Subtitle: “Exclusive handcrafted designs”
+
+Each card:
+
+Uses a minimal abaya image (no face).
+
+Has a black background, gold or white text, and maybe a subtle border/shadow.
+
+On tap:
+
+Either:
+
+Navigate to a category-specific swipe screen that shows only abayas from that category, OR
+
+Filter the same swipe feed by that category and return to the swipe screen with a small label like “Showing: Occasion”.
+
+Please choose whichever approach fits best with the current architecture, but make it possible to expand to more categories later.
+
+6. Saved Screen (Liked / Saved Abayas)
+
+Bottom tab: Saved (with a heart icon).
+
+Show a list or grid of all saved abayas.
+
+Each item:
+
+Thumbnail image
+
+Name
+
+Category
+
+On tap:
+
+Goes to the same Detail / Reveal screen.
+
+7. Profile Screen
+
+For now, keep the Profile simple but ready for future AI behavior.
+
+Include:
+
+User name placeholder
+
+Emirate (with ability to change it; when changed, update stored emirate and any weather usage)
+
+A section for:
+
+“Morning weather suggestions: ON/OFF” (toggle – connected to existing notification service if possible)
+
+Simple stats:
+
+Number of abayas saved
+
+Categories they saved from most (if easy; otherwise leave for later)
+
+Log out button (even if just resets local state for now).
+
+8. Weather integration (lightweight for now)
+
+We already have a weatherService. Please:
+
+Use the emirate selection as the “location” to call the weather API or a mock mapping (for now, we can map each emirate to a primary city string that the weather API accepts).
+
+Use the emirate info + weather to:
+
+Prepare morning notifications (via existing notifications service) with messages like:
+
+“It’s going to be hot today in Dubai. Consider lighter fabrics.”
+
+You don’t need to design the exact AI logic yet, but keep the hooks and function names clear so we can expand later.
+
+9. Navigation & Architecture
+
+Keep using React Navigation and Expo.
+
+Use a stack navigator for:
+
+Auth screens (Splash → Login → Emirate)
+
+Main app (tab navigator with Swipe, Saved, Profile).
+
+Inside Swipe tab, use existing swiper library for card swiping (react-native-deck-swiper is fine).
+
+Ensure all new screens are placed inside src/screens, navigation in src/navigation, etc., consistent with current project structure.
+
+10. General UX & Visual Guidelines
+
+Keep everything:
+
+Minimal
+
+Elegant
+
+Easy to understand
+
+Avoid anything that visually resembles a dating app:
+
+No “match” wording
+
+No overly romantic heart animations
+
+Use neutral wording:
+
+“Save” instead of “Like”
+
+“Skip” instead of “Reject”
+
+Make sure fonts are readable and spacing generous (luxury feel).
+
+Summary of what I want from you now
+
+Update the existing Abaya Swipe Expo app to match all of the above:
+
+New splash, login, emirate screen, and flow.
+
+Refined swipe screen (3 icons, gestures, tutorial overlay).
+
+Detail screen with gift/buy/custom size.
+
+Explore Collections screen with 4 categories.
+
+Saved and Profile screens updated.
+
+Simple weather/emirate integration hooks.
+
+Clean up any unused demo code and keep the project organized.
+
+If anything is unclear in my description, make the best reasonable assumptions while keeping the brand feeling premium, minimal, and culturally sensitive.

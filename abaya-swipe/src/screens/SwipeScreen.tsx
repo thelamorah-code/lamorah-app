@@ -6,221 +6,257 @@ import {
   TouchableOpacity,
   Dimensions,
   Animated,
-  Alert
+  SafeAreaView,
 } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
-import { AbayaCard } from '../components/AbayaCard';
-import { Abaya, Filters } from '../types';
-import { abayaData, filterAbayas } from '../data/abayaData';
+import { SwipeCard } from '../components/SwipeCard';
+import { Abaya } from '../types';
+import { abayaData, shuffleAbayas } from '../data/abayaData';
 import { storageService } from '../services/storageService';
-import { AIRecommendationService } from '../services/aiRecommendationService';
+import { TutorialOverlay } from '../components/TutorialOverlay';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 
 interface SwipeScreenProps {
   navigation: any;
 }
 
 export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
-  const [cards, setCards] = useState<Abaya[]>(abayaData);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [filters, setFilters] = useState<Filters>({
-    colors: [],
-    styles: [],
-    priceRange: { min: 0, max: 1000 }
-  });
+  const [cards, setCards] = useState<Abaya[]>([]);
+  const [cardIndex, setCardIndex] = useState(0);
+  const [savedOverlay, setSavedOverlay] = useState(false);
+  const [skippedOverlay, setSkippedOverlay] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const swiperRef = useRef<any>(null);
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const overlayFade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    applyFilters();
+    loadCards();
+    checkTutorial();
   }, []);
 
-  const applyFilters = async () => {
-    let filtered = filterAbayas(filters);
-    
-    if (filtered.length > 0) {
-      filtered = await AIRecommendationService.sortByRecommendation(filtered);
+  const loadCards = () => {
+    setCards(shuffleAbayas([...abayaData]));
+    setCardIndex(0);
+  };
+
+  const checkTutorial = async () => {
+    const hasSeenTutorial = await storageService.getHasSeenTutorial();
+    if (!hasSeenTutorial) {
+      setShowTutorial(true);
+    }
+  };
+
+  const dismissTutorial = async () => {
+    setShowTutorial(false);
+    await storageService.setHasSeenTutorial(true);
+  };
+
+  const showStatusOverlay = (type: 'saved' | 'skipped') => {
+    if (type === 'saved') {
+      setSavedOverlay(true);
+    } else {
+      setSkippedOverlay(true);
     }
     
-    setCards(filtered.length > 0 ? filtered : abayaData);
-    setCurrentIndex(0);
-  };
-
-  const handleSwipeRight = async (cardIndex: number) => {
-    const abaya = cards[cardIndex];
-    await storageService.saveLikedAbaya(abaya);
-    await storageService.updateUserPreferences(abaya, true);
-    await storageService.saveSwipeData({
-      abayaId: abaya.id,
-      liked: true,
-      timestamp: Date.now()
-    });
-
-    animateButton('like');
-  };
-
-  const handleSwipeLeft = async (cardIndex: number) => {
-    const abaya = cards[cardIndex];
-    await storageService.updateUserPreferences(abaya, false);
-    await storageService.saveSwipeData({
-      abayaId: abaya.id,
-      liked: false,
-      timestamp: Date.now()
-    });
-
-    animateButton('nope');
-  };
-
-  const handleSwipeAll = () => {
-    Alert.alert(
-      'No more abayas! 🎉',
-      'You\'ve seen all available abayas. Check your liked items or adjust filters!',
-      [
-        { text: 'View Liked', onPress: () => navigation.navigate('Liked') },
-        { text: 'Reset', onPress: () => setCurrentIndex(0) }
-      ]
-    );
-  };
-
-  const animateButton = (type: 'like' | 'nope') => {
     Animated.sequence([
-      Animated.timing(scaleAnim, {
-        toValue: 1.3,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
+      Animated.timing(overlayFade, {
         toValue: 1,
-        duration: 100,
+        duration: 200,
         useNativeDriver: true,
       }),
-    ]).start();
-  };
-
-  const openFilters = () => {
-    navigation.navigate('Filters', {
-      currentFilters: filters,
-      onApplyFilters: (newFilters: Filters) => {
-        setFilters(newFilters);
-        applyFilters();
-      }
+      Animated.delay(800),
+      Animated.timing(overlayFade, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setSavedOverlay(false);
+      setSkippedOverlay(false);
     });
   };
 
-  if (cards.length === 0) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.emptyText}>No abayas match your filters</Text>
-        <TouchableOpacity style={styles.filterButton} onPress={openFilters}>
-          <Text style={styles.filterButtonText}>Adjust Filters</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  const handleSwipeRight = async (index: number) => {
+    if (showTutorial) {
+      dismissTutorial();
+    }
+    const abaya = cards[index];
+    if (abaya) {
+      await storageService.saveLikedAbaya(abaya);
+      await storageService.updateUserPreferences(abaya, true);
+      await storageService.saveSwipeData({
+        abayaId: abaya.id,
+        liked: true,
+        timestamp: Date.now(),
+      });
+      showStatusOverlay('saved');
+    }
+  };
+
+  const handleSwipeLeft = async (index: number) => {
+    if (showTutorial) {
+      dismissTutorial();
+    }
+    const abaya = cards[index];
+    if (abaya) {
+      await storageService.updateUserPreferences(abaya, false);
+      await storageService.saveSwipeData({
+        abayaId: abaya.id,
+        liked: false,
+        timestamp: Date.now(),
+      });
+      showStatusOverlay('skipped');
+    }
+  };
+
+  const handleSwipedAll = () => {
+    loadCards();
+  };
+
+  const handleReveal = () => {
+    const currentCard = cards[cardIndex];
+    if (currentCard) {
+      navigation.navigate('Detail', { abaya: currentCard });
+    }
+  };
+
+  const handleRefreshFeed = () => {
+    loadCards();
+  };
+
+  const handleDoubleTap = async () => {
+    if (cardIndex < cards.length) {
+      swiperRef.current?.swipeRight();
+    }
+  };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Abaya Swipe</Text>
-        <TouchableOpacity style={styles.filterIcon} onPress={openFilters}>
-          <Text style={styles.filterIconText}>⚙️</Text>
-        </TouchableOpacity>
+        <View style={styles.headerLeft}>
+          <Text style={styles.logo}>THE LAMORAH</Text>
+          <Text style={styles.tagline}>Meet Your Abaya.</Text>
+        </View>
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={() => navigation.navigate('ExploreCollections')}
+          >
+            <Text style={styles.headerIcon}>▦</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={handleRefreshFeed}
+          >
+            <Text style={styles.headerIcon}>↻</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.cardContainer}>
-        <Swiper
-          ref={swiperRef}
-          cards={cards}
-          renderCard={(card) => card ? <AbayaCard abaya={card} /> : null}
-          onSwipedLeft={handleSwipeLeft}
-          onSwipedRight={handleSwipeRight}
-          onSwipedAll={handleSwipeAll}
-          cardIndex={currentIndex}
-          backgroundColor="transparent"
-          stackSize={3}
-          stackSeparation={15}
-          overlayLabels={{
-            left: {
-              title: 'NOPE',
-              style: {
-                label: {
-                  backgroundColor: '#000',
-                  borderColor: '#E5E5E5',
-                  color: '#E5E5E5',
-                  borderWidth: 2,
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  padding: 10,
-                  borderRadius: 10,
-                },
-                wrapper: {
-                  flexDirection: 'column',
-                  alignItems: 'flex-end',
-                  justifyContent: 'flex-start',
-                  marginTop: 30,
-                  marginLeft: -30,
-                },
-              },
-            },
-            right: {
-              title: 'LIKE',
-              style: {
-                label: {
-                  backgroundColor: '#000',
-                  borderColor: '#FFD700',
-                  color: '#FFD700',
-                  borderWidth: 2,
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  padding: 10,
-                  borderRadius: 10,
-                },
-                wrapper: {
-                  flexDirection: 'column',
-                  alignItems: 'flex-start',
-                  justifyContent: 'flex-start',
-                  marginTop: 30,
-                  marginLeft: 30,
+        {savedOverlay && (
+          <Animated.View style={[styles.statusOverlay, { opacity: overlayFade }]}>
+            <Text style={styles.savedText}>Saved</Text>
+          </Animated.View>
+        )}
+        {skippedOverlay && (
+          <Animated.View style={[styles.statusOverlay, { opacity: overlayFade }]}>
+            <Text style={styles.skippedText}>Skipped</Text>
+          </Animated.View>
+        )}
+
+        {cards.length > 0 && (
+          <Swiper
+            ref={swiperRef}
+            cards={cards}
+            cardIndex={cardIndex}
+            renderCard={(card) => (card ? <SwipeCard abaya={card} /> : null)}
+            onSwipedRight={handleSwipeRight}
+            onSwipedLeft={handleSwipeLeft}
+            onSwipedAll={handleSwipedAll}
+            onSwiped={(index) => setCardIndex(index + 1)}
+            onTapCard={handleDoubleTap}
+            backgroundColor="transparent"
+            stackSize={3}
+            stackSeparation={12}
+            animateCardOpacity
+            overlayLabels={{
+              left: {
+                title: 'SKIP',
+                style: {
+                  label: {
+                    backgroundColor: 'transparent',
+                    borderColor: '#666',
+                    color: '#666',
+                    borderWidth: 2,
+                    fontSize: 20,
+                    fontWeight: '300',
+                    padding: 10,
+                    borderRadius: 8,
+                  },
+                  wrapper: {
+                    flexDirection: 'column',
+                    alignItems: 'flex-end',
+                    justifyContent: 'flex-start',
+                    marginTop: 30,
+                    marginLeft: -30,
+                  },
                 },
               },
-            },
-          }}
-          animateOverlayLabelsOpacity
-          animateCardOpacity
-          swipeBackCard
-          containerStyle={styles.swiper}
-        />
+              right: {
+                title: 'SAVE',
+                style: {
+                  label: {
+                    backgroundColor: 'transparent',
+                    borderColor: '#FFD700',
+                    color: '#FFD700',
+                    borderWidth: 2,
+                    fontSize: 20,
+                    fontWeight: '300',
+                    padding: 10,
+                    borderRadius: 8,
+                  },
+                  wrapper: {
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    justifyContent: 'flex-start',
+                    marginTop: 30,
+                    marginLeft: 30,
+                  },
+                },
+              },
+            }}
+            containerStyle={styles.swiper}
+          />
+        )}
       </View>
 
-      <View style={styles.buttonsContainer}>
+      <View style={styles.actionsContainer}>
         <TouchableOpacity
-          style={[styles.button, styles.nopeButton]}
+          style={styles.actionButton}
           onPress={() => swiperRef.current?.swipeLeft()}
         >
-          <Text style={styles.buttonText}>✕</Text>
+          <Text style={styles.skipIcon}>✕</Text>
+          <Text style={styles.actionLabel}>Skip</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.button, styles.infoButton]}
-          onPress={() => {
-            const currentCard = cards[currentIndex];
-            if (currentCard) {
-              navigation.navigate('Detail', { abaya: currentCard });
-            }
-          }}
-        >
-          <Text style={styles.buttonText}>ℹ️</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.button, styles.likeButton]}
+          style={[styles.actionButton, styles.saveButton]}
           onPress={() => swiperRef.current?.swipeRight()}
         >
-          <Text style={styles.buttonText}>♥</Text>
+          <Text style={styles.saveIcon}>♥</Text>
+          <Text style={[styles.actionLabel, styles.saveLabelGold]}>Save</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.actionButton} onPress={handleReveal}>
+          <Text style={styles.revealIcon}>👁</Text>
+          <Text style={styles.actionLabel}>Reveal</Text>
         </TouchableOpacity>
       </View>
-    </View>
+
+      {showTutorial && <TutorialOverlay onDismiss={dismissTutorial} />}
+    </SafeAreaView>
   );
 };
 
@@ -232,21 +268,41 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
+    paddingTop: 10,
+    paddingBottom: 16,
   },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
+  headerLeft: {},
+  logo: {
+    fontSize: 22,
+    fontWeight: '300',
     color: '#FFD700',
+    letterSpacing: 4,
   },
-  filterIcon: {
-    padding: 10,
+  tagline: {
+    fontSize: 12,
+    color: '#999',
+    fontWeight: '300',
+    marginTop: 4,
+    letterSpacing: 1,
   },
-  filterIconText: {
-    fontSize: 24,
+  headerRight: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+  headerButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#333',
+    borderRadius: 10,
+  },
+  headerIcon: {
+    fontSize: 20,
+    color: '#FFF',
   },
   cardContainer: {
     flex: 1,
@@ -254,62 +310,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   swiper: {
-    marginTop: -50,
+    marginTop: -40,
   },
-  buttonsContainer: {
+  statusOverlay: {
+    position: 'absolute',
+    top: 20,
+    left: 0,
+    right: 0,
+    zIndex: 100,
+    alignItems: 'center',
+  },
+  savedText: {
+    color: '#FFD700',
+    fontSize: 16,
+    fontWeight: '300',
+    letterSpacing: 2,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  skippedText: {
+    color: '#999',
+    fontSize: 16,
+    fontWeight: '300',
+    letterSpacing: 2,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  actionsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: 40,
-    gap: 20,
+    paddingBottom: 30,
+    gap: 50,
   },
-  button: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    justifyContent: 'center',
+  actionButton: {
     alignItems: 'center',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
+    gap: 8,
   },
-  nopeButton: {
-    backgroundColor: '#FFF',
-    borderWidth: 2,
-    borderColor: '#E5E5E5',
+  saveButton: {},
+  skipIcon: {
+    fontSize: 28,
+    color: '#666',
   },
-  infoButton: {
-    backgroundColor: '#4A90E2',
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+  saveIcon: {
+    fontSize: 32,
+    color: '#FFD700',
   },
-  likeButton: {
-    backgroundColor: '#FFD700',
+  revealIcon: {
+    fontSize: 28,
   },
-  buttonText: {
-    fontSize: 30,
-    fontWeight: 'bold',
+  actionLabel: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '300',
+    letterSpacing: 1,
   },
-  emptyText: {
-    color: '#FFF',
-    fontSize: 18,
-    textAlign: 'center',
-    marginTop: 100,
-  },
-  filterButton: {
-    backgroundColor: '#FFD700',
-    paddingHorizontal: 30,
-    paddingVertical: 15,
-    borderRadius: 25,
-    marginTop: 20,
-    alignSelf: 'center',
-  },
-  filterButtonText: {
-    color: '#000',
-    fontSize: 16,
-    fontWeight: 'bold',
+  saveLabelGold: {
+    color: '#FFD700',
   },
 });
