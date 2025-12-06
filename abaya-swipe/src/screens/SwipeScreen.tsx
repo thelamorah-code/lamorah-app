@@ -11,10 +11,11 @@ import {
 } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import { SwipeCard } from '../components/SwipeCard';
+import { ProfileIcon } from '../components/ProfileIcon';
 import { Abaya } from '../types';
 import { abayaData, shuffleAbayas } from '../data/abayaData';
 import { storageService } from '../services/storageService';
-import { apiService } from '../services/apiService';
+import { apiService, ApiUser } from '../services/apiService';
 import { TutorialOverlay } from '../components/TutorialOverlay';
 
 const { width, height } = Dimensions.get('window');
@@ -32,13 +33,27 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [useBackend, setUseBackend] = useState(false);
   const [isOfflineMode, setIsOfflineMode] = useState(false);
+  const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
   const swiperRef = useRef<any>(null);
   const overlayFade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     loadCards();
     checkTutorial();
+    loadUserData();
   }, []);
+
+  const loadUserData = async () => {
+    try {
+      const isLoggedIn = await apiService.isLoggedIn();
+      if (isLoggedIn) {
+        const user = await apiService.getCurrentUser();
+        setCurrentUser(user);
+      }
+    } catch (error) {
+      console.log('Failed to load user data:', error);
+    }
+  };
 
   const loadCards = useCallback(async () => {
     setLoading(true);
@@ -205,6 +220,11 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
           >
             <Text style={styles.headerIcon}>↻</Text>
           </TouchableOpacity>
+          <ProfileIcon
+            name={currentUser?.name}
+            size={40}
+            onPress={() => navigation.navigate('ProfileTab')}
+          />
         </View>
       </View>
 

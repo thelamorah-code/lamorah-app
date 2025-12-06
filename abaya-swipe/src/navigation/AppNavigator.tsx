@@ -23,6 +23,7 @@ const Tab = createBottomTabNavigator();
 const MainTabs = () => {
   return (
     <Tab.Navigator
+      id="MainTabs"
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
@@ -106,6 +107,7 @@ export const AppNavigator = () => {
   return (
     <NavigationContainer>
       <Stack.Navigator
+        id="RootStack"
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: '#000' },

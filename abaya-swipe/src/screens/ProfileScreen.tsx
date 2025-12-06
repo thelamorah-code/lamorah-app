@@ -13,6 +13,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { storageService } from '../services/storageService';
 import { apiService, UserStats, ApiUser } from '../services/apiService';
+import { ProfileIcon } from '../components/ProfileIcon';
 import { UserPreferences, UserSettings } from '../types';
 
 const EMIRATES_MAP: { [key: string]: string } = {
@@ -176,10 +177,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
       >
         <View style={styles.section}>
           <View style={styles.avatarContainer}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>👤</Text>
-            </View>
+            <ProfileIcon
+              name={currentUser?.name}
+              size={80}
+            />
             <Text style={styles.userName}>{currentUser?.name || 'Lamorah User'}</Text>
+            {currentUser?.phone && (
+              <Text style={styles.userPhone}>{currentUser.phone}</Text>
+            )}
           </View>
         </View>
 
@@ -325,6 +330,13 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontWeight: '300',
     letterSpacing: 1,
+  },
+  userPhone: {
+    fontSize: 14,
+    color: '#999',
+    fontWeight: '300',
+    marginTop: 4,
+    letterSpacing: 0.5,
   },
   sectionTitle: {
     fontSize: 12,

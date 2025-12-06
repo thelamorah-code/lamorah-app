@@ -1,0 +1,228 @@
+import { Router, Response, Request } from 'express';
+import prisma from '../utils/prisma';
+import { authenticateToken, AuthRequest } from '../middleware/auth';
+
+const router = Router();
+
+router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId!;
+    const { 
+      abayaId, 
+      recipientName, 
+      recipientPhone, 
+      message, 
+      notifyNow,
+      stripeSessionId,
+      stripePaymentId
+    } = req.body;
+
+    if (!abayaId || !recipientName || !recipientPhone) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const abaya = await prisma.abaya.findUnique({
+      where: { id: abayaId }
+    });
+
+    if (!abaya) {
+      return res.status(404).json({ error: 'Abaya not found' });
+    }
+
+    const order = await prisma.order.create({
+      data: {
+        userId,
+        subtotal: abaya.price,
+        shippingFee: 0,
+        total: abaya.price,
+        paymentStatus: stripePaymentId ? 'paid' : 'pending',
+        orderStatus: 'awaiting_measurements',
+        stripeSessionId,
+        stripePaymentId,
+        isGift: true,
+        items: {
+          create: [{
+            abayaId,
+            quantity: 1,
+            price: abaya.price,
+            isCustom: true
+          }]
+        },
+        giftDetails: {
+          create: {
+            recipientName,
+            recipientPhone,
+            message,
+            notifyNow: notifyNow ?? true
+          }
+        }
+      },
+      include: {
+        items: {
+          include: {
+            abaya: {
+              include: {
+                images: true
+              }
+            }
+          }
+        },
+        giftDetails: true
+      }
+    });
+
+    await prisma.abaya.update({
+      where: { id: abayaId },
+      data: { gifts: { increment: 1 } }
+    });
+
+    await prisma.behaviorEvent.create({
+      data: {
+        userId,
+        abayaId,
+        eventType: 'gift',
+        metadata: { orderId: order.id, recipientPhone }
+      }
+    });
+
+    res.json({
+      order,
+      sizingUrl: `/gift/sizing/${order.giftDetails?.sizingToken}`
+    });
+  } catch (error) {
+    console.error('Create gift order error:', error);
+    res.status(500).json({ error: 'Failed to create gift order' });
+  }
+});
+
+router.get('/sizing/:token', async (req: Request, res: Response) => {
+  try {
+    const { token } = req.params;
+
+    const giftOrder = await prisma.giftOrder.findUnique({
+      where: { sizingToken: token },
+      include: {
+        order: true
+      }
+    });
+
+    if (!giftOrder) {
+      return res.status(404).json({ error: 'Gift order not found' });
+    }
+
+    if (giftOrder.sizingSubmitted) {
+      return res.json({ 
+        submitted: true,
+        message: 'Measurements already submitted'
+      });
+    }
+
+    res.json({
+      recipientName: giftOrder.recipientName,
+      submitted: false,
+      orderId: giftOrder.orderId
+    });
+  } catch (error) {
+    console.error('Get sizing info error:', error);
+    res.status(500).json({ error: 'Failed to get sizing information' });
+  }
+});
+
+router.post('/sizing/:token', async (req: Request, res: Response) => {
+  try {
+    const { token } = req.params;
+    const { height, bust, shoulder, sleeve, length, notes, photoUrl } = req.body;
+
+    const giftOrder = await prisma.giftOrder.findUnique({
+      where: { sizingToken: token },
+      include: {
+        order: {
+          include: {
+            user: true
+          }
+        }
+      }
+    });
+
+    if (!giftOrder) {
+      return res.status(404).json({ error: 'Gift order not found' });
+    }
+
+    if (giftOrder.sizingSubmitted) {
+      return res.status(400).json({ error: 'Measurements already submitted' });
+    }
+
+    await prisma.recipientMeasurements.create({
+      data: {
+        giftOrderId: giftOrder.id,
+        height: height ? parseFloat(height) : null,
+        bust: bust ? parseFloat(bust) : null,
+        shoulder: shoulder ? parseFloat(shoulder) : null,
+        sleeve: sleeve ? parseFloat(sleeve) : null,
+        length: length ? parseFloat(length) : null,
+        notes,
+        photoUrl
+      }
+    });
+
+    await prisma.giftOrder.update({
+      where: { id: giftOrder.id },
+      data: {
+        sizingSubmitted: true,
+        sizingSubmittedAt: new Date()
+      }
+    });
+
+    await prisma.order.update({
+      where: { id: giftOrder.orderId },
+      data: { orderStatus: 'ready_for_processing' }
+    });
+
+    res.json({ 
+      success: true,
+      message: 'Measurements submitted successfully'
+    });
+  } catch (error) {
+    console.error('Submit sizing error:', error);
+    res.status(500).json({ error: 'Failed to submit measurements' });
+  }
+});
+
+router.get('/my-gifts', authenticateToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId!;
+
+    const orders = await prisma.order.findMany({
+      where: { 
+        userId,
+        isGift: true
+      },
+      include: {
+        items: {
+          include: {
+            abaya: {
+              include: {
+                images: {
+                  where: { isPrimary: true }
+                }
+              }
+            }
+          }
+        },
+        giftDetails: {
+          include: {
+            measurements: true
+          }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    res.json(orders);
+  } catch (error) {
+    console.error('Get gift orders error:', error);
+    res.status(500).json({ error: 'Failed to get gift orders' });
+  }
+});
+
+export default router;

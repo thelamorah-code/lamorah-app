@@ -16,6 +16,7 @@ import friendRoutes from './routes/friends';
 import behaviorRoutes from './routes/behavior';
 import adminRoutes from './routes/admin';
 import reportRoutes from './routes/reports';
+import giftRoutes from './routes/gifts';
 import { calculateBadges } from './services/badgeService';
 
 dotenv.config();
@@ -48,6 +49,7 @@ app.use('/api/friends', friendRoutes);
 app.use('/api/behavior', behaviorRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/gifts', giftRoutes);
 
 cron.schedule('0 3 * * *', async () => {
   console.log('Running daily badge calculation...');

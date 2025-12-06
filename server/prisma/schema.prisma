@@ -199,7 +199,7 @@ model ShippingAddress {
 model Order {
   id                String      @id @default(uuid())
   userId            String
-  shippingAddressId String
+  shippingAddressId String?
   subtotal          Float
   shippingFee       Float
   total             Float
@@ -208,14 +208,53 @@ model Order {
   stripeSessionId   String?
   stripePaymentId   String?
   notes             String?
+  isGift            Boolean     @default(false)
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
   user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  shippingAddress   ShippingAddress @relation(fields: [shippingAddressId], references: [id])
+  shippingAddress   ShippingAddress? @relation(fields: [shippingAddressId], references: [id])
   items             OrderItem[]
+  giftDetails       GiftOrder?
 
   @@map("orders")
+}
+
+model GiftOrder {
+  id                  String   @id @default(uuid())
+  orderId             String   @unique
+  recipientName       String
+  recipientPhone      String
+  message             String?
+  notifyNow           Boolean  @default(true)
+  sizingToken         String   @unique @default(uuid())
+  sizingSubmitted     Boolean  @default(false)
+  sizingSubmittedAt   DateTime?
+  buyerNotified       Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  measurements        RecipientMeasurements?
+
+  @@map("gift_orders")
+}
+
+model RecipientMeasurements {
+  id            String   @id @default(uuid())
+  giftOrderId   String   @unique
+  height        Float?
+  bust          Float?
+  shoulder      Float?
+  sleeve        Float?
+  length        Float?
+  notes         String?
+  photoUrl      String?
+  createdAt     DateTime @default(now())
+
+  giftOrder     GiftOrder @relation(fields: [giftOrderId], references: [id], onDelete: Cascade)
+
+  @@map("recipient_measurements")
 }
 
 model OrderItem {

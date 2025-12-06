@@ -1,0 +1,169 @@
+Please update the Lamorah App (mobile app + backend + admin panel) with the following combined requirements. These features must fully integrate into the existing architecture you already built:
+
+=====================================================
+⭐️ 1. USER PROFILE ICON (LAMORAH SIGNATURE STYLE)
+=====================================================
+
+• Add a profile identity system to the mobile app.
+• Display a profile icon in the top navigation for all logged-in users.
+• Icon design:
+  - Gold circular border (#D4AF37)
+  - Inside: the first letter of the user’s first name
+  - Use an elegant serif or premium font (Lamorah style)
+• If user uploads a profile picture in the future, replace the initial with the image but keep the gold border.
+• Add a full Profile Screen that shows:
+  - Profile icon (initial inside gold circle)
+  - Phone number
+  - Selected Emirate
+  - Option to change Emirate
+  - Logout button
+
+Styling must remain minimal, luxurious: black / white / gold.
+
+=====================================================
+⭐️ 2. FINAL GIFT FLOW (NO RECIPIENT ACCOUNT REQUIRED)
+=====================================================
+
+Replace any previous gift flow with this final logic:
+
+STEP 1 — User taps “Gift This”
+• Ask for:
+  - Recipient name
+  - Recipient phone number
+  - Optional message
+• Ask:
+  - “Notify Now”
+  - “Keep it a Surprise”
+
+STEP 2 — PAYMENT FIRST (VERY IMPORTANT)
+• Buyer must complete PAYMENT before any sizing request is sent.
+• After payment succeeds:
+  - Create order with status: “Awaiting Recipient Measurements”
+
+STEP 3 — SEND SIZING REQUEST (NO ACCOUNT REQUIRED)
+• Send SMS/WhatsApp to recipient with:
+  “Someone special is sending you something beautiful 💛 Please share your size so we can prepare it.”
+
+• Recipient MUST NOT be required to create an account.
+• The sizing form should open directly in the browser/app.
+
+STEP 4 — SIZING FORM (NO ABAYA IMAGE)
+• Sizing page must NOT show abaya photo (keeps surprise).
+• Fields:
+  - Height
+  - Bust
+  - Shoulder
+  - Sleeve
+  - Length
+  - Notes
+  - Optional photo upload
+
+STEP 5 — UPON SUBMISSION
+• Update order status → “Ready for Processing”
+• Notify the buyer:
+  “Her measurements are ready. Your gift is being prepared 💛”
+
+STEP 6 — ADMIN PANEL UPDATES
+Add new statuses:
+• Awaiting Measurements
+• Ready for Processing
+• Processing
+• Delivered
+
+Admins must be able to:
+• See gift orders
+• View recipient measurements
+• Continue normal workflow
+
+=====================================================
+⭐️ 3. BADGE SYSTEM (MOST LIKED / MOST SAVED / MOST GIFTED)
+=====================================================
+
+Add badges to abayas based on user interactions.
+
+Rules:
+• “Most Liked” → likes above a dynamic popularity threshold
+• “Most Saved” → saves above threshold
+• “Most Gifted” → number of times gifted
+
+Badge must appear on the swipe card corner.
+Badges update daily.
+
+=====================================================
+⭐️ 4. ASK HER OPINION (SHOW TO FRIEND)
+=====================================================
+
+Update friend-sharing feature:
+
+• Rename text in UI to: “Ask Her Opinion”
+• Flow:
+  - User selects a friend (phone number)
+  - Friend receives:
+    “Someone needs your eye for beauty 💛”
+  - Friend can respond with:
+    - Love it
+    - Not sure
+    - Try something else
+
+Store responses for personalization.
+
+=====================================================
+⭐️ 5. PRODUCT UPLOAD & BACKEND MANAGEMENT
+=====================================================
+
+In the admin panel, ensure:
+
+• Upload abaya images (standard size)
+• Set:
+  - Ready-made / Customizable
+  - Price
+  - Material
+  - Shipping cost by country
+  - Visibility toggle
+  - Available sizes (if any)
+
+=====================================================
+⭐️ 6. ORDER MANAGEMENT IMPROVEMENTS
+=====================================================
+
+Backend + admin panel must support:
+
+• Full order list
+• Filter by:
+  - Status
+  - Gift orders
+  - Custom vs ready-made
+• Export data
+• Update shipping info
+• Include buyer address & country
+• Apply shipping cost based on country settings
+
+=====================================================
+⭐️ 7. AI PERSONALIZATION ENGINE (PHASE 1)
+=====================================================
+
+Ensure AI tracks:
+
+• Swipe actions
+• Saves
+• Gifts
+• Badges
+• Friend opinions
+• Time of browsing
+
+AI should reorder abayas to show more relevant styles first.
+
+=====================================================
+⭐️ BRANDING & UX REMINDERS
+=====================================================
+
+• App must maintain Lamorah identity: elegant, minimal, gold accents.
+• Swipe cards must remain clean:
+  - Only show name + material
+  - No detailed description until “Reveal” is tapped.
+• Use soft micro-animations for premium feel.
+
+=====================================================
+
+Please integrate ALL of the above into the current codebase and update mobile app, backend API, and admin panel accordingly.
+Let me know once all updates are complete. 
