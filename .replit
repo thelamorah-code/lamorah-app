@@ -86,5 +86,6 @@ externalPort = 80
 channel = "stable-25_05"
 
 [deployment]
-deploymentTarget = "vm"
+deploymentTarget = "static"
 run = ["node", "abaya-swipe/server.js"]
+publicDir = "abaya-swipe/dist"
