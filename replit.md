@@ -199,3 +199,15 @@ npx expo start --web --port 5000
 ```
 
 The app runs on port 5000 for web preview.
+
+## Future Integration Notes
+
+### Stripe Payment Integration (TODO)
+The gift flow currently creates orders with `pending` payment status. To implement payment-first flow:
+1. Set up Stripe integration via Replit's connector or add STRIPE_SECRET_KEY as a secret
+2. Create checkout session endpoint in `server/src/routes/checkout.ts`
+3. Update `DetailScreen.tsx` gift flow to:
+   - Launch Stripe checkout before creating gift order
+   - Pass `stripeSessionId` and `stripePaymentId` to `createGiftOrder`
+   - Only show success screen after payment confirmation
+4. Backend already supports `stripeSessionId` and `stripePaymentId` fields in gift route
