@@ -231,5 +231,53 @@ export const apiService = {
   async getMyGifts() {
     const response = await api.get('/api/gifts/my-gifts');
     return response.data;
+  },
+
+  async requestOpinion(data: {
+    abayaId: string;
+    friendName: string;
+    friendPhone: string;
+    message?: string;
+  }) {
+    let friendId: string;
+
+    try {
+      const friendResponse = await api.post('/api/friends', {
+        phone: data.friendPhone,
+        name: data.friendName,
+      });
+      friendId = friendResponse.data.friendId || friendResponse.data.id;
+    } catch (error: any) {
+      if (error.response?.status === 400 && error.response?.data?.error === 'Friend already added') {
+        const friendsResponse = await api.get('/api/friends');
+        const existingFriend = friendsResponse.data.find(
+          (f: any) => f.phone === data.friendPhone || f.friend?.phone === data.friendPhone
+        );
+        if (existingFriend) {
+          friendId = existingFriend.friendId || existingFriend.friend?.id;
+        } else {
+          throw error;
+        }
+      } else {
+        throw error;
+      }
+    }
+
+    const response = await api.post('/api/friends/opinion', {
+      abayaId: data.abayaId,
+      friendId,
+      message: data.message,
+    });
+    return response.data;
+  },
+
+  async getReceivedOpinions() {
+    const response = await api.get('/api/friends/opinions/received');
+    return response.data;
+  },
+
+  async respondToOpinion(opinionId: string, response: 'Love it' | 'Not sure' | 'Try something else') {
+    const apiResponse = await api.post(`/api/friends/opinions/${opinionId}/respond`, { response });
+    return apiResponse.data;
   }
 };

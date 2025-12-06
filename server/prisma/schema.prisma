@@ -296,6 +296,7 @@ model Review {
 
 model OpinionRequest {
   id          String   @id @default(uuid())
+  token       String   @unique @default(uuid())
   requesterId String
   friendId    String
   abayaId     String

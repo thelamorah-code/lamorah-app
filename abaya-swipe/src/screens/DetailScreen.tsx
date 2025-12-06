@@ -30,6 +30,7 @@ interface DetailScreenProps {
 }
 
 type GiftStep = 'form' | 'confirm' | 'success';
+type OpinionStep = 'form' | 'success';
 
 export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route }) => {
   const { abaya } = route.params;
@@ -37,14 +38,22 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
   const [isSaved, setIsSaved] = useState(false);
   const [showGiftModal, setShowGiftModal] = useState(false);
   const [showSizeModal, setShowSizeModal] = useState(false);
+  const [showOpinionModal, setShowOpinionModal] = useState(false);
   const [giftStep, setGiftStep] = useState<GiftStep>('form');
+  const [opinionStep, setOpinionStep] = useState<OpinionStep>('form');
   const [giftLoading, setGiftLoading] = useState(false);
+  const [opinionLoading, setOpinionLoading] = useState(false);
   const [giftOrderResult, setGiftOrderResult] = useState<any>(null);
   const [giftDetails, setGiftDetails] = useState({
     recipientName: '',
     recipientPhone: '',
     message: '',
     notifyNow: true,
+  });
+  const [opinionDetails, setOpinionDetails] = useState({
+    friendName: '',
+    friendPhone: '',
+    message: '',
   });
   const [customSize, setCustomSize] = useState({
     height: '',
@@ -122,6 +131,47 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
     setShowGiftModal(false);
     setGiftStep('form');
     setGiftOrderResult(null);
+  };
+
+  const handleAskOpinion = () => {
+    setOpinionStep('form');
+    setOpinionDetails({
+      friendName: '',
+      friendPhone: '',
+      message: '',
+    });
+    setShowOpinionModal(true);
+  };
+
+  const handleOpinionSubmit = async () => {
+    if (!opinionDetails.friendName.trim()) {
+      Alert.alert('Missing Name', 'Please enter your friend\'s name');
+      return;
+    }
+    if (!opinionDetails.friendPhone.trim()) {
+      Alert.alert('Missing Phone', 'Please enter your friend\'s phone number');
+      return;
+    }
+
+    setOpinionLoading(true);
+    try {
+      await apiService.requestOpinion({
+        abayaId: abaya.id,
+        friendName: opinionDetails.friendName.trim(),
+        friendPhone: opinionDetails.friendPhone.trim(),
+        message: opinionDetails.message.trim() || undefined,
+      });
+      setOpinionStep('success');
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.error || 'Failed to send opinion request');
+    } finally {
+      setOpinionLoading(false);
+    }
+  };
+
+  const closeOpinionModal = () => {
+    setShowOpinionModal(false);
+    setOpinionStep('form');
   };
 
   const formatPrice = (price: number) => {
@@ -217,6 +267,10 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
           <Text style={[styles.actionBtnIcon, isSaved && styles.actionBtnIconSaved]}>
             {isSaved ? '♥' : '♡'}
           </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.actionBtn} onPress={handleAskOpinion}>
+          <Text style={styles.actionBtnIcon}>💬</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.buyButton} onPress={handleBuyNow}>
@@ -473,6 +527,142 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
             >
               <Text style={styles.modalButtonText}>Confirm Order</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showOpinionModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={closeOpinionModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {opinionStep === 'form' ? 'Ask Her Opinion' : 'Request Sent!'}
+              </Text>
+              <TouchableOpacity onPress={closeOpinionModal}>
+                <Text style={styles.modalClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            {opinionStep === 'form' && (
+              <>
+                <View style={styles.giftAbayaPreview}>
+                  <Image
+                    source={{ uri: abaya.images[0] }}
+                    style={styles.giftAbayaImage}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.giftAbayaInfo}>
+                    <Text style={styles.giftAbayaName}>{abaya.name}</Text>
+                    <Text style={styles.giftAbayaPrice}>{formatPrice(abaya.price)}</Text>
+                  </View>
+                </View>
+
+                <Text style={styles.opinionHint}>
+                  Share this abaya with a friend and get their honest opinion
+                </Text>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Friend's Name</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter name"
+                    placeholderTextColor="#666"
+                    value={opinionDetails.friendName}
+                    onChangeText={(text) =>
+                      setOpinionDetails({ ...opinionDetails, friendName: text })
+                    }
+                  />
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Friend's Phone (UAE)</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="+971 50 123 4567"
+                    placeholderTextColor="#666"
+                    keyboardType="phone-pad"
+                    value={opinionDetails.friendPhone}
+                    onChangeText={(text) =>
+                      setOpinionDetails({ ...opinionDetails, friendPhone: text })
+                    }
+                  />
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Your Message (Optional)</Text>
+                  <TextInput
+                    style={[styles.input, styles.textArea]}
+                    placeholder="What do you think of this one?"
+                    placeholderTextColor="#666"
+                    multiline
+                    numberOfLines={2}
+                    value={opinionDetails.message}
+                    onChangeText={(text) =>
+                      setOpinionDetails({ ...opinionDetails, message: text })
+                    }
+                  />
+                </View>
+
+                <View style={styles.opinionResponseInfo}>
+                  <Text style={styles.opinionResponseTitle}>She can respond with:</Text>
+                  <View style={styles.opinionOptionsPreview}>
+                    <View style={styles.opinionOption}>
+                      <Text style={styles.opinionOptionText}>Love it</Text>
+                    </View>
+                    <View style={styles.opinionOption}>
+                      <Text style={styles.opinionOptionText}>Not sure</Text>
+                    </View>
+                    <View style={styles.opinionOption}>
+                      <Text style={styles.opinionOptionText}>Try something else</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.modalButton, opinionLoading && styles.disabledButton]}
+                  onPress={handleOpinionSubmit}
+                  disabled={opinionLoading}
+                >
+                  {opinionLoading ? (
+                    <ActivityIndicator color="#000" />
+                  ) : (
+                    <Text style={styles.modalButtonText}>Send Request</Text>
+                  )}
+                </TouchableOpacity>
+              </>
+            )}
+
+            {opinionStep === 'success' && (
+              <>
+                <View style={styles.successIcon}>
+                  <Text style={styles.successEmoji}>💬</Text>
+                </View>
+
+                <Text style={styles.successTitle}>Opinion Request Sent!</Text>
+                <Text style={styles.successText}>
+                  {opinionDetails.friendName} will receive an SMS with a link to share their opinion on this abaya.
+                </Text>
+
+                <View style={styles.infoBox}>
+                  <Text style={styles.infoIcon}>📱</Text>
+                  <Text style={styles.infoText}>
+                    You'll be notified when they respond with their opinion.
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.modalButton}
+                  onPress={closeOpinionModal}
+                >
+                  <Text style={styles.modalButtonText}>Done</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </View>
       </Modal>
@@ -889,6 +1079,43 @@ const styles = StyleSheet.create({
   backButtonText: {
     color: '#FFD700',
     fontSize: 16,
+    fontWeight: '400',
+  },
+  opinionHint: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  opinionResponseInfo: {
+    backgroundColor: '#1a1a1a',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+  },
+  opinionResponseTitle: {
+    fontSize: 13,
+    color: '#999',
+    marginBottom: 12,
+    textAlign: 'center',
+    letterSpacing: 0.5,
+  },
+  opinionOptionsPreview: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    gap: 8,
+  },
+  opinionOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#FFD700',
+    borderRadius: 16,
+  },
+  opinionOptionText: {
+    fontSize: 11,
+    color: '#FFD700',
     fontWeight: '400',
   },
 });

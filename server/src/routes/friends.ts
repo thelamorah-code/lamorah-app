@@ -141,7 +141,10 @@ router.post('/opinion', authenticateToken, async (req: AuthRequest, res: Respons
 
     res.json({
       success: true,
-      opinionRequest,
+      opinionRequest: {
+        ...opinionRequest,
+        responseLink: `/opinion/${opinionRequest.token}`
+      },
       notificationSent: friend.isUser
     });
   } catch (error) {
@@ -201,6 +204,110 @@ router.post('/opinions/:id/respond', authenticateToken, async (req: AuthRequest,
     });
 
     res.json(updated);
+  } catch (error) {
+    console.error('Respond to opinion error:', error);
+    res.status(500).json({ error: 'Failed to respond' });
+  }
+});
+
+router.get('/opinion/:token', async (req, res) => {
+  try {
+    const { token } = req.params;
+
+    const opinionRequest = await prisma.opinionRequest.findUnique({
+      where: { token },
+      include: {
+        requester: {
+          select: { name: true }
+        },
+        abaya: {
+          include: {
+            images: {
+              where: { isPrimary: true },
+              take: 1
+            }
+          }
+        }
+      }
+    });
+
+    if (!opinionRequest) {
+      return res.status(404).json({ error: 'Opinion request not found' });
+    }
+
+    res.json({
+      id: opinionRequest.id,
+      requesterName: opinionRequest.requester.name || 'A friend',
+      message: opinionRequest.message,
+      status: opinionRequest.status,
+      response: opinionRequest.response,
+      abaya: {
+        id: opinionRequest.abaya.id,
+        name: opinionRequest.abaya.name,
+        brand: opinionRequest.abaya.brand,
+        price: opinionRequest.abaya.price,
+        fabric: opinionRequest.abaya.fabric,
+        category: opinionRequest.abaya.category,
+        description: opinionRequest.abaya.description,
+        image: opinionRequest.abaya.images[0]?.url || null
+      }
+    });
+  } catch (error) {
+    console.error('Get opinion request error:', error);
+    res.status(500).json({ error: 'Failed to get opinion request' });
+  }
+});
+
+router.post('/opinion/:token/respond', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { response } = req.body;
+
+    const validResponses = ['Love it', 'Not sure', 'Try something else'];
+    if (!response || !validResponses.includes(response)) {
+      return res.status(400).json({ 
+        error: 'Invalid response. Must be one of: Love it, Not sure, Try something else' 
+      });
+    }
+
+    const opinionRequest = await prisma.opinionRequest.findUnique({
+      where: { token }
+    });
+
+    if (!opinionRequest) {
+      return res.status(404).json({ error: 'Opinion request not found' });
+    }
+
+    if (opinionRequest.status === 'responded') {
+      return res.status(400).json({ error: 'You have already responded to this request' });
+    }
+
+    const updated = await prisma.opinionRequest.update({
+      where: { token },
+      data: {
+        response,
+        status: 'responded'
+      }
+    });
+
+    await prisma.behaviorEvent.create({
+      data: {
+        userId: opinionRequest.requesterId,
+        abayaId: opinionRequest.abayaId,
+        eventType: 'opinion_received',
+        metadata: { 
+          friendId: opinionRequest.friendId, 
+          opinionRequestId: opinionRequest.id,
+          response 
+        }
+      }
+    });
+
+    res.json({ 
+      success: true, 
+      message: 'Your opinion has been shared!',
+      response: updated.response 
+    });
   } catch (error) {
     console.error('Respond to opinion error:', error);
     res.status(500).json({ error: 'Failed to respond' });

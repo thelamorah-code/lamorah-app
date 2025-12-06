@@ -16,6 +16,7 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { DetailScreen } from '../screens/DetailScreen';
 import { ExploreCollectionsScreen } from '../screens/ExploreCollectionsScreen';
 import { CategorySwipeScreen } from '../screens/CategorySwipeScreen';
+import { OpinionResponseScreen } from '../screens/OpinionResponseScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -140,6 +141,13 @@ export const AppNavigator = () => {
         <Stack.Screen
           name="CategorySwipe"
           component={CategorySwipeScreen}
+          options={{
+            presentation: 'card',
+          }}
+        />
+        <Stack.Screen
+          name="OpinionResponse"
+          component={OpinionResponseScreen}
           options={{
             presentation: 'card',
           }}
