@@ -2,6 +2,23 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import api from '../api';
 
+interface GiftDetails {
+  id: string;
+  recipientName: string;
+  recipientPhone: string;
+  message: string | null;
+  sizingSubmitted: boolean;
+  sizingSubmittedAt: string | null;
+  measurements: {
+    height: number | null;
+    bust: number | null;
+    shoulder: number | null;
+    sleeve: number | null;
+    length: number | null;
+    notes: string | null;
+  } | null;
+}
+
 interface Order {
   id: string;
   userId: string;
@@ -10,6 +27,7 @@ interface Order {
   shippingFee: number;
   paymentStatus: string;
   orderStatus: string;
+  isGift: boolean;
   createdAt: string;
   user: { name: string; email: string; phone: string };
   shippingAddress: {
@@ -19,7 +37,7 @@ interface Order {
     city: string;
     emirate: string;
     country: string;
-  };
+  } | null;
   items: {
     id: string;
     quantity: number;
@@ -28,18 +46,56 @@ interface Order {
     customSize: string;
     abaya: { name: string; images: { url: string }[] };
   }[];
+  giftDetails: GiftDetails | null;
 }
+
+const ORDER_STATUSES = [
+  { value: 'pending', label: 'Pending' },
+  { value: 'awaiting_measurements', label: 'Awaiting Measurements' },
+  { value: 'ready_for_processing', label: 'Ready for Processing' },
+  { value: 'processing', label: 'Processing' },
+  { value: 'shipped', label: 'Shipped' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'cancelled', label: 'Cancelled' }
+];
+
+const getStatusBadgeClass = (status: string): string => {
+  switch (status) {
+    case 'awaiting_measurements':
+      return 'badge-awaiting';
+    case 'ready_for_processing':
+      return 'badge-ready';
+    case 'processing':
+      return 'badge-processing';
+    case 'shipped':
+      return 'badge-shipped';
+    case 'delivered':
+      return 'badge-paid';
+    case 'cancelled':
+      return 'badge-cancelled';
+    default:
+      return 'badge-pending';
+  }
+};
+
+const formatStatus = (status: string): string => {
+  return status.split('_').map(word => 
+    word.charAt(0).toUpperCase() + word.slice(1)
+  ).join(' ');
+};
 
 export default function Orders() {
   const [statusFilter, setStatusFilter] = useState('');
+  const [orderTypeFilter, setOrderTypeFilter] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const queryClient = useQueryClient();
 
   const { data: orders, isLoading } = useQuery({
-    queryKey: ['orders', statusFilter],
+    queryKey: ['orders', statusFilter, orderTypeFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (statusFilter) params.append('status', statusFilter);
+      if (orderTypeFilter) params.append('orderType', orderTypeFilter);
       const response = await api.get(`/admin/orders?${params}`);
       return response.data as Order[];
     }
@@ -49,7 +105,7 @@ export default function Orders() {
     mutationFn: ({ id, data }: { id: string; data: any }) =>
       api.patch(`/admin/orders/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['orders', statusFilter, orderTypeFilter] });
       setSelectedOrder(null);
     }
   });
@@ -62,14 +118,17 @@ export default function Orders() {
         <h2>Orders</h2>
       </div>
 
-      <div className="filters">
+      <div className="filters" style={{ display: 'flex', gap: '12px' }}>
+        <select value={orderTypeFilter} onChange={(e) => setOrderTypeFilter(e.target.value)}>
+          <option value="">All Orders</option>
+          <option value="gift">Gift Orders</option>
+          <option value="regular">Regular Orders</option>
+        </select>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="processing">Processing</option>
-          <option value="shipped">Shipped</option>
-          <option value="delivered">Delivered</option>
-          <option value="cancelled">Cancelled</option>
+          {ORDER_STATUSES.map(status => (
+            <option key={status.value} value={status.value}>{status.label}</option>
+          ))}
         </select>
       </div>
 
@@ -79,6 +138,7 @@ export default function Orders() {
             <thead>
               <tr>
                 <th>Order ID</th>
+                <th>Type</th>
                 <th>Customer</th>
                 <th>Items</th>
                 <th>Total</th>
@@ -93,8 +153,22 @@ export default function Orders() {
                 <tr key={order.id}>
                   <td>{order.id.slice(0, 8)}...</td>
                   <td>
+                    {order.isGift ? (
+                      <span className="badge badge-gift">Gift</span>
+                    ) : (
+                      <span className="badge badge-regular">Regular</span>
+                    )}
+                  </td>
+                  <td>
                     {order.user?.name || 'N/A'}<br />
                     <small>{order.user?.email || order.user?.phone}</small>
+                    {order.isGift && order.giftDetails && (
+                      <div style={{ marginTop: '4px' }}>
+                        <small style={{ color: '#d4a574' }}>
+                          To: {order.giftDetails.recipientName}
+                        </small>
+                      </div>
+                    )}
                   </td>
                   <td>{order.items.length} items</td>
                   <td>AED {order.total}</td>
@@ -104,8 +178,8 @@ export default function Orders() {
                     </span>
                   </td>
                   <td>
-                    <span className={`badge badge-${order.orderStatus}`}>
-                      {order.orderStatus}
+                    <span className={`badge ${getStatusBadgeClass(order.orderStatus)}`}>
+                      {formatStatus(order.orderStatus)}
                     </span>
                   </td>
                   <td>{new Date(order.createdAt).toLocaleDateString()}</td>
@@ -130,29 +204,93 @@ export default function Orders() {
 
       {selectedOrder && (
         <div className="modal-overlay" onClick={() => setSelectedOrder(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Order Details</h3>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '600px' }}>
+            <h3>
+              Order Details
+              {selectedOrder.isGift && (
+                <span className="badge badge-gift" style={{ marginLeft: '12px', verticalAlign: 'middle' }}>
+                  Gift Order
+                </span>
+              )}
+            </h3>
             
             <div style={{ marginBottom: '20px' }}>
-              <strong>Customer:</strong> {selectedOrder.user?.name}<br />
+              <strong>Customer (Buyer):</strong> {selectedOrder.user?.name}<br />
               <strong>Contact:</strong> {selectedOrder.user?.email || selectedOrder.user?.phone}
             </div>
 
-            <div style={{ marginBottom: '20px' }}>
-              <strong>Shipping Address:</strong><br />
-              {selectedOrder.shippingAddress.name}<br />
-              {selectedOrder.shippingAddress.address}<br />
-              {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.emirate}<br />
-              {selectedOrder.shippingAddress.country}<br />
-              Phone: {selectedOrder.shippingAddress.phone}
-            </div>
+            {selectedOrder.isGift && selectedOrder.giftDetails && (
+              <div style={{ 
+                marginBottom: '20px', 
+                padding: '16px', 
+                backgroundColor: '#fff8f0', 
+                borderRadius: '8px',
+                border: '1px solid #d4a574'
+              }}>
+                <h4 style={{ margin: '0 0 12px 0', color: '#8b6914' }}>Gift Recipient Details</h4>
+                <strong>Recipient Name:</strong> {selectedOrder.giftDetails.recipientName}<br />
+                <strong>Recipient Phone:</strong> {selectedOrder.giftDetails.recipientPhone}<br />
+                {selectedOrder.giftDetails.message && (
+                  <>
+                    <strong>Gift Message:</strong> {selectedOrder.giftDetails.message}<br />
+                  </>
+                )}
+                <div style={{ marginTop: '12px' }}>
+                  <strong>Measurements Status:</strong>{' '}
+                  {selectedOrder.giftDetails.sizingSubmitted ? (
+                    <span className="badge badge-paid">Submitted</span>
+                  ) : (
+                    <span className="badge badge-awaiting">Awaiting</span>
+                  )}
+                </div>
+                
+                {selectedOrder.giftDetails.measurements && (
+                  <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#fff', borderRadius: '4px' }}>
+                    <h5 style={{ margin: '0 0 8px 0' }}>Recipient Measurements</h5>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '14px' }}>
+                      {selectedOrder.giftDetails.measurements.height && (
+                        <div><strong>Height:</strong> {selectedOrder.giftDetails.measurements.height} cm</div>
+                      )}
+                      {selectedOrder.giftDetails.measurements.bust && (
+                        <div><strong>Bust:</strong> {selectedOrder.giftDetails.measurements.bust} cm</div>
+                      )}
+                      {selectedOrder.giftDetails.measurements.shoulder && (
+                        <div><strong>Shoulder:</strong> {selectedOrder.giftDetails.measurements.shoulder} cm</div>
+                      )}
+                      {selectedOrder.giftDetails.measurements.sleeve && (
+                        <div><strong>Sleeve:</strong> {selectedOrder.giftDetails.measurements.sleeve} cm</div>
+                      )}
+                      {selectedOrder.giftDetails.measurements.length && (
+                        <div><strong>Length:</strong> {selectedOrder.giftDetails.measurements.length} cm</div>
+                      )}
+                    </div>
+                    {selectedOrder.giftDetails.measurements.notes && (
+                      <div style={{ marginTop: '8px' }}>
+                        <strong>Notes:</strong> {selectedOrder.giftDetails.measurements.notes}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {selectedOrder.shippingAddress && (
+              <div style={{ marginBottom: '20px' }}>
+                <strong>Shipping Address:</strong><br />
+                {selectedOrder.shippingAddress.name}<br />
+                {selectedOrder.shippingAddress.address}<br />
+                {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.emirate}<br />
+                {selectedOrder.shippingAddress.country}<br />
+                Phone: {selectedOrder.shippingAddress.phone}
+              </div>
+            )}
 
             <div style={{ marginBottom: '20px' }}>
               <strong>Items:</strong>
               {selectedOrder.items.map((item) => (
                 <div key={item.id} style={{ padding: '10px 0', borderBottom: '1px solid #eee' }}>
                   {item.abaya.name} x{item.quantity} - AED {item.price}
-                  {item.isCustom && <span className="badge badge-pending">Custom: {item.customSize}</span>}
+                  {item.isCustom && <span className="badge badge-pending" style={{ marginLeft: '8px' }}>Custom Size</span>}
                 </div>
               ))}
             </div>
@@ -169,11 +307,9 @@ export default function Orders() {
                 value={selectedOrder.orderStatus}
                 onChange={(e) => setSelectedOrder({ ...selectedOrder, orderStatus: e.target.value })}
               >
-                <option value="pending">Pending</option>
-                <option value="processing">Processing</option>
-                <option value="shipped">Shipped</option>
-                <option value="delivered">Delivered</option>
-                <option value="cancelled">Cancelled</option>
+                {ORDER_STATUSES.map(status => (
+                  <option key={status.value} value={status.value}>{status.label}</option>
+                ))}
               </select>
             </div>
 
@@ -212,6 +348,37 @@ export default function Orders() {
           </div>
         </div>
       )}
+
+      <style>{`
+        .badge-gift {
+          background-color: #d4a574;
+          color: #000;
+        }
+        .badge-regular {
+          background-color: #6c757d;
+          color: #fff;
+        }
+        .badge-awaiting {
+          background-color: #ffc107;
+          color: #000;
+        }
+        .badge-ready {
+          background-color: #17a2b8;
+          color: #fff;
+        }
+        .badge-processing {
+          background-color: #007bff;
+          color: #fff;
+        }
+        .badge-shipped {
+          background-color: #6f42c1;
+          color: #fff;
+        }
+        .badge-cancelled {
+          background-color: #dc3545;
+          color: #fff;
+        }
+      `}</style>
     </div>
   );
 }

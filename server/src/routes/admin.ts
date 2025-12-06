@@ -216,11 +216,13 @@ router.post('/abayas/:id/shipping', async (req, res) => {
 
 router.get('/orders', async (req, res) => {
   try {
-    const { status, paymentStatus } = req.query;
+    const { status, paymentStatus, orderType } = req.query;
 
     const where: any = {};
     if (status) where.orderStatus = status;
     if (paymentStatus) where.paymentStatus = paymentStatus;
+    if (orderType === 'gift') where.isGift = true;
+    if (orderType === 'regular') where.isGift = false;
 
     const orders = await prisma.order.findMany({
       where,
@@ -235,7 +237,12 @@ router.get('/orders', async (req, res) => {
             }
           }
         },
-        shippingAddress: true
+        shippingAddress: true,
+        giftDetails: {
+          include: {
+            measurements: true
+          }
+        }
       },
       orderBy: { createdAt: 'desc' }
     });
