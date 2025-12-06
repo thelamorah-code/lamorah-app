@@ -1,0 +1,113 @@
+I want to continue building THE LAMORAH app. The core swipe app is finished and working. Now add the following advanced features while keeping all existing screens, design, and file structure:
+
+-----------------------------------------
+1. BACKEND PRODUCT SYSTEM
+-----------------------------------------
+Create a secure backend API and admin panel to manage abayas.
+
+Admin must be able to:
+- Upload abaya images (standard size 1080x1600)
+- Enter name, material, description, category
+- Choose availability type: Ready-Made / Custom / Both
+- Set price
+- Set shipping fee per country
+- Toggle “active” or “hidden”
+
+Each abaya document must include:
+- swipeCountRight
+- saves
+- gifts
+- reveals
+- purchases
+- badge fields: isMostLiked, isMostSaved, isMostGifted
+
+-----------------------------------------
+2. BADGE SYSTEM
+-----------------------------------------
+Create a scheduled daily job that recalculates:
+LikedScore = swipeCountRight * 3 + saves * 5
+SavedScore = saves * 10
+GiftScore = gifts * 7
+
+Top 10% for each metric should set:
+isMostLiked = true
+isMostSaved = true
+isMostGifted = true
+
+Frontend must display badges on swipe cards and reveal pages.
+
+-----------------------------------------
+3. ORDER SYSTEM
+-----------------------------------------
+Add a full order workflow:
+- Add to Cart
+- Buy Now
+- Mixed ready-made + custom items
+- Enter shipping address, emirate, country
+- Auto-calc shipping fee
+- Connect Stripe checkout
+- Store orders in backend with:
+  userId, abayaId, quantity, customization fields,
+  shipping info, payment status, order status.
+
+Create admin dashboard for viewing and updating orders.
+
+-----------------------------------------
+4. REVIEW SYSTEM
+-----------------------------------------
+Users who purchased can submit reviews.
+Reviews must have states: pending, approved, rejected.
+Only approved reviews appear on reveal page.
+Create admin panel for moderation.
+
+-----------------------------------------
+5. ASK HER OPINION FEATURE
+-----------------------------------------
+Add new “Loved Ones” section inside Profile.
+
+Features:
+- Add friend via phone number
+- If not a user → send invite link
+- If user exists → add to friend list
+
+On Reveal Page add button:
+“💛 Ask Her Opinion”
+
+Flow:
+- User selects a friend
+- Friend receives push notification:
+  “She wants your eye for beauty 💛”
+- Friend opens the shared abaya in a special read-only view.
+
+-----------------------------------------
+6. AI BEHAVIOR LEARNING
+-----------------------------------------
+Record:
+- swipes
+- saves
+- gifts
+- reveals
+- orders
+- category preference
+- emirate usage
+
+Use data to:
+- Personalize swipe order
+- Show trending abayas
+- Detect fading designs
+- Improve recommendation engine
+
+-----------------------------------------
+7. REPORTING
+-----------------------------------------
+Create admin reports for:
+- Most saved
+- Most gifted
+- Most liked
+- Best selling
+- Trending materials
+- Trending categories
+- Abayas with declining interest
+
+-----------------------------------------
+Do not break existing login, emirate selection, swipe interface, categories, profile, or design. Only extend functionality and add new backend + UI where required.
