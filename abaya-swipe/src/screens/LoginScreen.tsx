@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -10,12 +10,11 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   Modal,
   FlatList,
-} from 'react-native';
-import { apiService } from '../services/apiService';
-import { storageService } from '../services/storageService';
+} from "react-native";
+import { apiService } from "../services/apiService";
+import { storageService } from "../services/storageService";
 
 interface LoginScreenProps {
   navigation: any;
@@ -28,60 +27,63 @@ interface CountryCode {
 }
 
 const COUNTRY_CODES: CountryCode[] = [
-  { code: '+971', country: 'UAE', flag: '🇦🇪' },
-  { code: '+966', country: 'Saudi Arabia', flag: '🇸🇦' },
-  { code: '+974', country: 'Qatar', flag: '🇶🇦' },
-  { code: '+973', country: 'Bahrain', flag: '🇧🇭' },
-  { code: '+968', country: 'Oman', flag: '🇴🇲' },
-  { code: '+965', country: 'Kuwait', flag: '🇰🇼' },
-  { code: '+962', country: 'Jordan', flag: '🇯🇴' },
-  { code: '+961', country: 'Lebanon', flag: '🇱🇧' },
-  { code: '+20', country: 'Egypt', flag: '🇪🇬' },
-  { code: '+212', country: 'Morocco', flag: '🇲🇦' },
-  { code: '+44', country: 'UK', flag: '🇬🇧' },
-  { code: '+1', country: 'USA/Canada', flag: '🇺🇸' },
-  { code: '+33', country: 'France', flag: '🇫🇷' },
-  { code: '+49', country: 'Germany', flag: '🇩🇪' },
-  { code: '+91', country: 'India', flag: '🇮🇳' },
-  { code: '+92', country: 'Pakistan', flag: '🇵🇰' },
-  { code: '+63', country: 'Philippines', flag: '🇵🇭' },
-  { code: '+62', country: 'Indonesia', flag: '🇮🇩' },
-  { code: '+60', country: 'Malaysia', flag: '🇲🇾' },
-  { code: '+90', country: 'Turkey', flag: '🇹🇷' },
+  { code: "+971", country: "UAE", flag: "🇦🇪" },
+  { code: "+966", country: "Saudi Arabia", flag: "🇸🇦" },
+  { code: "+974", country: "Qatar", flag: "🇶🇦" },
+  { code: "+973", country: "Bahrain", flag: "🇧🇭" },
+  { code: "+968", country: "Oman", flag: "🇴🇲" },
+  { code: "+965", country: "Kuwait", flag: "🇰🇼" },
+  { code: "+962", country: "Jordan", flag: "🇯🇴" },
+  { code: "+961", country: "Lebanon", flag: "🇱🇧" },
+  { code: "+20", country: "Egypt", flag: "🇪🇬" },
+  { code: "+212", country: "Morocco", flag: "🇲🇦" },
+  { code: "+44", country: "UK", flag: "🇬🇧" },
+  { code: "+1", country: "USA/Canada", flag: "🇺🇸" },
+  { code: "+33", country: "France", flag: "🇫🇷" },
+  { code: "+49", country: "Germany", flag: "🇩🇪" },
+  { code: "+91", country: "India", flag: "🇮🇳" },
+  { code: "+92", country: "Pakistan", flag: "🇵🇰" },
+  { code: "+63", country: "Philippines", flag: "🇵🇭" },
+  { code: "+62", country: "Indonesia", flag: "🇮🇩" },
+  { code: "+60", country: "Malaysia", flag: "🇲🇾" },
+  { code: "+90", country: "Turkey", flag: "🇹🇷" },
 ];
 
-type LoginMethod = 'options' | 'phone' | 'email';
+type LoginMethod = "options" | "phone" | "email";
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>('options');
-  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(COUNTRY_CODES[0]);
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>("options");
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(
+    COUNTRY_CODES[0],
+  );
   const [showCountryPicker, setShowCountryPicker] = useState(false);
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [email, setEmail] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+
+  // Remove password entirely
 
   const handleFacebookLogin = async () => {
     Alert.alert(
-      'Coming Soon',
-      'Facebook sign-in will be available soon. Please use phone or email to sign in.',
-      [{ text: 'OK' }]
+      "Coming Soon",
+      "Facebook sign-in will be available soon. Please use phone or email to sign in.",
+      [{ text: "OK" }],
     );
   };
 
   const clearError = () => {
-    if (errorMessage) setErrorMessage('');
+    if (errorMessage) setErrorMessage("");
   };
 
   const validatePhoneNumber = (phone: string): boolean => {
-    const cleanPhone = phone.replace(/\s/g, '');
+    const cleanPhone = phone.replace(/\s/g, "");
     if (cleanPhone.length < 7) {
-      setErrorMessage('Please enter a valid phone number (at least 7 digits)');
+      setErrorMessage("Please enter a valid phone number (at least 7 digits)");
       return false;
     }
     if (!/^\d+$/.test(cleanPhone)) {
-      setErrorMessage('Phone number should contain only digits');
+      setErrorMessage("Phone number should contain only digits");
       return false;
     }
     return true;
@@ -90,12 +92,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const validateEmail = (emailValue: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(emailValue)) {
-      setErrorMessage('Please enter a valid email address');
+      setErrorMessage("Please enter a valid email address");
       return false;
     }
     return true;
   };
 
+  // PHONE LOGIN stays same
   const handlePhoneSubmit = async () => {
     clearError();
     if (!validatePhoneNumber(phoneNumber)) {
@@ -104,67 +107,55 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
     setLoading(true);
     try {
-      const cleanPhone = phoneNumber.replace(/\s/g, '');
+      const cleanPhone = phoneNumber.replace(/\s/g, "");
       const fullPhone = `${selectedCountry.code}${cleanPhone}`;
-      
+
       let result;
       try {
         result = await apiService.login({ phone: fullPhone });
       } catch (loginError: any) {
-        if (loginError?.response?.status === 401 || loginError?.response?.status === 404) {
+        if (
+          loginError?.response?.status === 401 ||
+          loginError?.response?.status === 404
+        ) {
           result = await apiService.register({ phone: fullPhone });
         } else {
           throw loginError;
         }
       }
-      
+
       await handleSuccessfulLogin(result);
     } catch (error: any) {
-      console.log('Phone login error:', error);
-      const errorMsg = error?.response?.data?.error || 'Unable to sign in. Please check your phone number and try again.';
+      console.log("Phone login error:", error);
+      const errorMsg =
+        error?.response?.data?.error ||
+        "Unable to sign in. Please check your phone number and try again.";
       setErrorMessage(errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
+  // NEW EMAIL OTP
   const handleEmailSubmit = async () => {
     clearError();
     if (!validateEmail(email)) {
       return;
     }
-    if (password.length < 1) {
-      setErrorMessage('Please enter your password');
-      return;
-    }
 
     setLoading(true);
     try {
-      let result;
-      try {
-        result = await apiService.login({ email, password });
-      } catch (loginError: any) {
-        if (loginError?.response?.status === 401 || loginError?.response?.status === 404) {
-          try {
-            result = await apiService.register({ email, password });
-          } catch (registerError: any) {
-            if (registerError?.response?.status === 400 && 
-                registerError?.response?.data?.error === 'User already exists') {
-              setErrorMessage('Invalid email or password. Please try again.');
-              setLoading(false);
-              return;
-            }
-            throw registerError;
-          }
-        } else {
-          throw loginError;
-        }
+      const response = await apiService.requestEmailOtp({ email });
+
+      if (response?.success) {
+        navigation.navigate("OtpScreen", { email });
+      } else {
+        setErrorMessage("Failed to send OTP. Try again.");
       }
-      
-      await handleSuccessfulLogin(result);
     } catch (error: any) {
-      console.log('Email login error:', error);
-      const errorMsg = error?.response?.data?.error || 'Unable to sign in. Please check your credentials and try again.';
+      console.log("Email OTP error:", error);
+      const errorMsg =
+        error?.response?.data?.error || "Failed to send OTP. Please try again.";
       setErrorMessage(errorMsg);
     } finally {
       setLoading(false);
@@ -179,26 +170,25 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         hasCompletedOnboarding: result.user.hasCompletedOnboarding ?? false,
         morningNotificationsEnabled: result.user.notificationsEnabled ?? true,
       });
-      
+
       if (result.user.hasCompletedOnboarding) {
         navigation.reset({
           index: 0,
-          routes: [{ name: 'Main' }],
+          routes: [{ name: "Main" }],
         });
       } else {
-        navigation.replace('EmirateSelection');
+        navigation.replace("EmirateSelection");
       }
     } else {
-      navigation.replace('EmirateSelection');
+      navigation.replace("EmirateSelection");
     }
   };
 
   const handleBackToOptions = () => {
-    setLoginMethod('options');
-    setPhoneNumber('');
-    setEmail('');
-    setPassword('');
-    setErrorMessage('');
+    setLoginMethod("options");
+    setPhoneNumber("");
+    setEmail("");
+    setErrorMessage("");
   };
 
   const renderCountryCodeItem = ({ item }: { item: CountryCode }) => (
@@ -217,10 +207,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         style={styles.content}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
+        {/* HEADER */}
         <View style={styles.header}>
           <Text style={styles.welcomeText}>Welcome to</Text>
           <Text style={styles.logo}>THE LAMORAH</Text>
@@ -231,20 +222,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           {loading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#FFD700" />
-              <Text style={styles.loadingText}>Signing in...</Text>
+              <Text style={styles.loadingText}>Sending...</Text>
             </View>
-          ) : loginMethod === 'phone' ? (
+          ) : loginMethod === "phone" ? (
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Enter your phone number</Text>
+
               <View style={styles.phoneInputRow}>
                 <TouchableOpacity
                   style={styles.countryCodeButton}
                   onPress={() => setShowCountryPicker(true)}
                 >
                   <Text style={styles.countryFlag}>{selectedCountry.flag}</Text>
-                  <Text style={styles.selectedCountryCode}>{selectedCountry.code}</Text>
+                  <Text style={styles.selectedCountryCode}>
+                    {selectedCountry.code}
+                  </Text>
                   <Text style={styles.dropdownArrow}>▼</Text>
                 </TouchableOpacity>
+
                 <TextInput
                   style={styles.phoneInput}
                   value={phoneNumber}
@@ -259,36 +254,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                   autoFocus
                 />
               </View>
+
               {errorMessage ? (
                 <Text style={styles.errorText}>{errorMessage}</Text>
               ) : null}
+
               <TouchableOpacity
                 style={styles.submitButton}
                 onPress={handlePhoneSubmit}
-                activeOpacity={0.8}
               >
                 <Text style={styles.submitButtonText}>Continue</Text>
               </TouchableOpacity>
+
               <TouchableOpacity
                 style={styles.switchMethodButton}
-                onPress={() => {
-                  setLoginMethod('email');
-                  setErrorMessage('');
-                }}
+                onPress={() => setLoginMethod("email")}
               >
                 <Text style={styles.switchMethodText}>Use email instead</Text>
               </TouchableOpacity>
+
               <TouchableOpacity
                 style={styles.backButton}
                 onPress={handleBackToOptions}
-                activeOpacity={0.8}
               >
-                <Text style={styles.backButtonText}>Back to sign in options</Text>
+                <Text style={styles.backButtonText}>
+                  Back to sign in options
+                </Text>
               </TouchableOpacity>
             </View>
-          ) : loginMethod === 'email' ? (
+          ) : loginMethod === "email" ? (
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Sign in with email</Text>
+
               <TextInput
                 style={styles.emailInput}
                 value={email}
@@ -303,68 +300,64 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                 autoCorrect={false}
                 autoFocus
               />
-              <TextInput
-                style={styles.emailInput}
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  clearError();
-                }}
-                placeholder="Password"
-                placeholderTextColor="#666"
-                secureTextEntry
-              />
+
               {errorMessage ? (
                 <Text style={styles.errorText}>{errorMessage}</Text>
               ) : null}
+
               <TouchableOpacity
                 style={styles.submitButton}
                 onPress={handleEmailSubmit}
-                activeOpacity={0.8}
               >
-                <Text style={styles.submitButtonText}>Continue</Text>
+                <Text style={styles.submitButtonText}>Send OTP</Text>
               </TouchableOpacity>
+
               <TouchableOpacity
                 style={styles.switchMethodButton}
-                onPress={() => {
-                  setLoginMethod('phone');
-                  setErrorMessage('');
-                }}
+                onPress={() => setLoginMethod("phone")}
               >
-                <Text style={styles.switchMethodText}>Use phone number instead</Text>
+                <Text style={styles.switchMethodText}>
+                  Use phone number instead
+                </Text>
               </TouchableOpacity>
+
               <TouchableOpacity
                 style={styles.backButton}
                 onPress={handleBackToOptions}
-                activeOpacity={0.8}
               >
-                <Text style={styles.backButtonText}>Back to sign in options</Text>
+                <Text style={styles.backButtonText}>
+                  Back to sign in options
+                </Text>
               </TouchableOpacity>
             </View>
           ) : (
             <>
+              {/* FACEBOOK */}
               <TouchableOpacity
                 style={styles.facebookButton}
                 onPress={handleFacebookLogin}
-                activeOpacity={0.8}
               >
                 <Text style={styles.facebookIcon}>f</Text>
-                <Text style={styles.facebookButtonText}>Continue with Facebook</Text>
+                <Text style={styles.facebookButtonText}>
+                  Continue with Facebook
+                </Text>
               </TouchableOpacity>
 
+              {/* PHONE */}
               <TouchableOpacity
                 style={styles.phoneButton}
-                onPress={() => setLoginMethod('phone')}
-                activeOpacity={0.8}
+                onPress={() => setLoginMethod("phone")}
               >
                 <Text style={styles.phoneIcon}>📱</Text>
-                <Text style={styles.phoneButtonText}>Continue with Phone Number</Text>
+                <Text style={styles.phoneButtonText}>
+                  Continue with Phone Number
+                </Text>
               </TouchableOpacity>
 
+              {/* EMAIL */}
               <TouchableOpacity
                 style={styles.emailButton}
-                onPress={() => setLoginMethod('email')}
-                activeOpacity={0.8}
+                onPress={() => setLoginMethod("email")}
               >
                 <Text style={styles.emailIcon}>✉️</Text>
                 <Text style={styles.emailButtonText}>Continue with Email</Text>
@@ -373,22 +366,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           )}
         </View>
 
+        {/* FOOTER */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            By continuing, you agree to our{' '}
+            By continuing, you agree to our{" "}
           </Text>
           <View style={styles.linksRow}>
-            <TouchableOpacity onPress={() => navigation.navigate('Terms')}>
+            <TouchableOpacity onPress={() => navigation.navigate("Terms")}>
               <Text style={styles.link}>Terms & Conditions</Text>
             </TouchableOpacity>
             <Text style={styles.footerText}> and </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Privacy')}>
+            <TouchableOpacity onPress={() => navigation.navigate("Privacy")}>
               <Text style={styles.link}>Privacy Policy</Text>
             </TouchableOpacity>
           </View>
         </View>
       </KeyboardAvoidingView>
 
+      {/* COUNTRY PICKER */}
       <Modal
         visible={showCountryPicker}
         animationType="slide"
@@ -399,6 +394,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Select Country</Text>
+
               <TouchableOpacity
                 style={styles.closeButton}
                 onPress={() => setShowCountryPicker(false)}
@@ -406,6 +402,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                 <Text style={styles.closeButtonText}>✕</Text>
               </TouchableOpacity>
             </View>
+
             <FlatList
               data={COUNTRY_CODES}
               renderItem={renderCountryCodeItem}
@@ -422,273 +419,229 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: "#000",
   },
   content: {
     flex: 1,
     paddingHorizontal: 30,
-    justifyContent: 'space-between',
+    justifyContent: "space-between",
     paddingVertical: 60,
   },
   header: {
-    alignItems: 'center',
+    alignItems: "center",
     marginTop: 80,
   },
   welcomeText: {
     fontSize: 18,
-    color: '#999',
-    fontWeight: '300',
+    color: "#999",
+    fontWeight: "300",
     letterSpacing: 1,
     marginBottom: 8,
   },
   logo: {
     fontSize: 36,
-    fontWeight: '300',
-    color: '#FFD700',
+    fontWeight: "300",
+    color: "#FFD700",
     letterSpacing: 6,
     marginBottom: 20,
   },
   subtitle: {
     fontSize: 16,
-    color: '#FFF',
-    fontWeight: '300',
-    textAlign: 'center',
+    color: "#FFF",
+    fontWeight: "300",
+    textAlign: "center",
     letterSpacing: 0.5,
   },
   buttonsContainer: {
     gap: 16,
   },
   loadingContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 40,
   },
   loadingText: {
-    color: '#999',
+    color: "#999",
     fontSize: 14,
-    fontWeight: '300',
     marginTop: 12,
-    letterSpacing: 1,
   },
+
+  /* AUTH BUTTONS */
   facebookButton: {
-    backgroundColor: '#1877F2',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#1877F2",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 16,
     borderRadius: 12,
     gap: 12,
   },
   facebookIcon: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FFF',
+    color: "#FFF",
   },
   facebookButtonText: {
-    color: '#FFF',
+    color: "#FFF",
     fontSize: 16,
-    fontWeight: '600',
   },
   phoneButton: {
-    backgroundColor: 'transparent',
+    backgroundColor: "transparent",
     borderWidth: 1,
-    borderColor: '#FFD700',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: "#FFD700",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 16,
     borderRadius: 12,
     gap: 12,
   },
-  phoneIcon: {
-    fontSize: 20,
-  },
+  phoneIcon: { fontSize: 20 },
   phoneButtonText: {
-    color: '#FFD700',
+    color: "#FFD700",
     fontSize: 16,
-    fontWeight: '600',
   },
   emailButton: {
-    backgroundColor: 'transparent',
+    backgroundColor: "transparent",
     borderWidth: 1,
-    borderColor: '#666',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: "#666",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 16,
     borderRadius: 12,
     gap: 12,
   },
-  emailIcon: {
-    fontSize: 20,
-  },
+  emailIcon: { fontSize: 20 },
   emailButtonText: {
-    color: '#FFF',
+    color: "#FFF",
     fontSize: 16,
-    fontWeight: '600',
   },
-  footer: {
-    alignItems: 'center',
-  },
-  footerText: {
-    color: '#666',
-    fontSize: 13,
-  },
-  linksRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  link: {
-    color: '#FFD700',
-    fontSize: 13,
-    textDecorationLine: 'underline',
-  },
-  inputContainer: {
-    gap: 16,
-  },
+
+  /* INPUT FIELDS */
+  inputContainer: { gap: 16 },
   inputLabel: {
-    color: '#FFF',
+    color: "#FFF",
     fontSize: 16,
-    fontWeight: '300',
-    textAlign: 'center',
-    letterSpacing: 0.5,
+    textAlign: "center",
     marginBottom: 8,
   },
   phoneInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
   },
   countryCodeButton: {
-    backgroundColor: '#1a1a1a',
+    backgroundColor: "#1a1a1a",
     paddingVertical: 16,
     paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#333',
-    flexDirection: 'row',
-    alignItems: 'center',
+    borderColor: "#333",
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
   },
-  countryFlag: {
-    fontSize: 20,
-  },
+  countryFlag: { fontSize: 20 },
   selectedCountryCode: {
-    color: '#FFF',
+    color: "#FFF",
     fontSize: 16,
-    fontWeight: '500',
   },
-  dropdownArrow: {
-    color: '#666',
-    fontSize: 10,
-  },
+  dropdownArrow: { color: "#666", fontSize: 10 },
   phoneInput: {
     flex: 1,
-    backgroundColor: '#1a1a1a',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    backgroundColor: "#1a1a1a",
+    padding: 16,
     borderRadius: 12,
+    borderColor: "#333",
     borderWidth: 1,
-    borderColor: '#333',
-    color: '#FFF',
-    fontSize: 16,
+    color: "#FFF",
   },
   emailInput: {
-    backgroundColor: '#1a1a1a',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    backgroundColor: "#1a1a1a",
+    padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#333',
-    color: '#FFF',
-    fontSize: 16,
+    borderColor: "#333",
+    color: "#FFF",
   },
+
+  /* ERROR */
   errorText: {
-    color: '#FF6B6B',
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: -8,
+    color: "#FF6B6B",
+    textAlign: "center",
   },
+
+  /* SUBMIT BUTTON */
   submitButton: {
-    backgroundColor: '#FFD700',
+    backgroundColor: "#FFD700",
     paddingVertical: 16,
     borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 8,
+    alignItems: "center",
   },
   submitButtonText: {
-    color: '#000',
+    color: "#000",
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
   },
-  switchMethodButton: {
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
+
+  /* SWITCH BUTTONS */
+  switchMethodButton: { alignItems: "center" },
   switchMethodText: {
-    color: '#FFD700',
+    color: "#FFD700",
     fontSize: 14,
-    fontWeight: '400',
   },
-  backButton: {
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
+  backButton: { alignItems: "center" },
   backButtonText: {
-    color: '#999',
+    color: "#999",
     fontSize: 14,
-    fontWeight: '300',
   },
+
+  /* FOOTER */
+  footer: { alignItems: "center" },
+  footerText: { color: "#666", fontSize: 13 },
+  linksRow: { flexDirection: "row", alignItems: "center" },
+  link: {
+    color: "#FFD700",
+    textDecorationLine: "underline",
+  },
+
+  /* MODAL */
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    justifyContent: 'flex-end',
+    backgroundColor: "rgba(0,0,0,0.8)",
+    justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: '#1a1a1a',
+    backgroundColor: "#1a1a1a",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '70%',
-    paddingBottom: 40,
+    maxHeight: "70%",
   },
   modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 20,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#333',
+    borderColor: "#333",
   },
   modalTitle: {
-    color: '#FFF',
+    color: "#FFF",
     fontSize: 18,
-    fontWeight: '600',
-  },
-  closeButton: {
-    padding: 4,
   },
   closeButtonText: {
-    color: '#999',
+    color: "#999",
     fontSize: 20,
   },
   countryItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
+    flexDirection: "row",
+    padding: 16,
+    borderBottomColor: "#222",
     borderBottomWidth: 1,
-    borderBottomColor: '#222',
     gap: 12,
   },
   countryName: {
     flex: 1,
-    color: '#FFF',
-    fontSize: 16,
+    color: "#FFF",
   },
-  countryCodeText: {
-    color: '#999',
-    fontSize: 16,
-  },
+  countryCodeText: { color: "#999" },
 });

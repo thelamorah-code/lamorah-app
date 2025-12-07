@@ -1,0 +1,158 @@
+I need you to update my Login system (React Native + Node/Express backend) to remove password login entirely and switch to an email OTP flow. Please follow these exact instructions:
+
+🔹 FRONTEND CHANGES (React Native – LoginScreen.tsx + New OTP Screen)
+1. Remove Password Completely
+
+Remove the password TextInput from LoginScreen.tsx.
+
+Remove all validation and logic referencing password.
+
+The login method should now ONLY accept an email.
+
+2. Replace Email Login Flow with OTP Flow
+
+When the user enters their email and presses “Continue”:
+
+Validate the email format.
+
+Call backend endpoint:
+POST /auth/send-email-otp
+Body: { email }
+
+On success, navigate to a new screen:
+OtpVerifyScreen
+Pass email as parameter.
+
+3. Create a new screen: OtpVerifyScreen.tsx
+
+The screen should contain:
+
+A title: “Enter the code we sent to your email”
+
+4–6 digit OTP TextInput (single or grouped input)
+
+A “Verify” button
+
+A “Resend OTP” link that calls POST /auth/send-email-otp
+
+4. OTP Verification Logic
+
+When user presses “Verify”:
+
+Call backend:
+POST /auth/verify-email-otp
+Body: { email, code }
+
+On success:
+
+Save returned token in AsyncStorage as authToken
+
+Save user object in storage (you can follow existing logic)
+
+Navigate user:
+
+If hasCompletedOnboarding = true → go to Main
+
+Otherwise → go to EmirateSelection
+
+5. Keep Phone Login + Facebook Login
+
+Keep existing phone number login flow unchanged.
+
+Keep Facebook login unchanged.
+
+Login options should show:
+
+Continue with Email
+
+Continue with Phone
+
+Continue with Facebook
+
+🔹 BACKEND CHANGES (Node + Prisma)
+1. Add new Prisma model (already added):
+model EmailOtp {
+  id        String   @id @default(uuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@map("email_otps")
+}
+
+2. Create new endpoint: POST /auth/send-email-otp
+
+Behavior:
+
+Validate email
+
+Generate 6-digit code
+
+Save to EmailOtp table:
+
+code
+
+email
+
+expiresAt = now + 10 minutes
+
+Use Nodemailer to send email using environment variables:
+
+EMAIL_FROM="The Lamorah <lamorahapp@gmail.com>"
+EMAIL_USER="lamorahapp@gmail.com"
+EMAIL_PASS="<gmail app password>"
+
+
+Return { success: true }
+
+3. Create new endpoint: POST /auth/verify-email-otp
+
+Behavior:
+
+Check if OTP entry exists for this email
+
+Check not expired and not used
+
+Mark OTP as used
+
+Find user by email
+
+If user does not exist → create automatically with:
+
+email
+
+hasCompletedOnboarding = false
+
+Generate JWT token
+
+Return:
+
+{ user, token }
+
+4. Update /auth/login
+
+Remove password handling
+
+Do NOT require password for email login anymore.
+
+DO NOT auto-login through /login with email.
+Email login must go through OTP only.
+
+🔹 Summary of Final User Flow
+
+User selects "Continue with Email"
+
+Enter email
+
+Press Continue → backend sends OTP
+
+App navigates to OTP screen
+
+User enters OTP
+
+Backend verifies OTP → creates or logs in user
+
+App redirects to Main or Onboarding

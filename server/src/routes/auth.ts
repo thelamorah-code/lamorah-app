@@ -6,12 +6,12 @@ import {
   authenticateToken,
   AuthRequest,
 } from "../middleware/auth";
+import { sendEmailOTP } from "../utils/mailer";
 
 const router = Router();
 
 /**
  * 🔹 REGISTER (still here but not used by the app)
- * Keeps compatibility with admin or future features.
  */
 router.post("/register", async (req: Request, res: Response) => {
   try {
@@ -45,7 +45,6 @@ router.post("/register", async (req: Request, res: Response) => {
     });
 
     const token = generateToken(user.id, user.isAdmin);
-
     res.json({ user, token });
   } catch (error) {
     console.error("Registration error:", error);
@@ -54,10 +53,7 @@ router.post("/register", async (req: Request, res: Response) => {
 });
 
 /**
- * 🔹 LOGIN (AUTO-CREATE)
- * If user exists → login
- * If user does NOT exist → create user without password
- * NO PASSWORD REQUIRED
+ * 🔹 LOGIN (AUTO-CREATE USER)
  */
 router.post("/login", async (req: Request, res: Response) => {
   try {
@@ -67,14 +63,12 @@ router.post("/login", async (req: Request, res: Response) => {
       return res.status(400).json({ error: "Phone or email required" });
     }
 
-    // 1️⃣ Try to find the user
     let user = await prisma.user.findFirst({
       where: {
         OR: [{ phone: phone || undefined }, { email: email || undefined }],
       },
     });
 
-    // 2️⃣ If no user → create automatically
     if (!user) {
       user = await prisma.user.create({
         data: {
@@ -85,10 +79,8 @@ router.post("/login", async (req: Request, res: Response) => {
       });
     }
 
-    // 3️⃣ Generate token
     const token = generateToken(user.id, user.isAdmin);
 
-    // 4️⃣ Response object
     res.json({
       user: {
         id: user.id,
@@ -109,7 +101,6 @@ router.post("/login", async (req: Request, res: Response) => {
 
 /**
  * 🔹 FACEBOOK LOGIN
- * Auto-create if not found
  */
 router.post("/facebook", async (req: Request, res: Response) => {
   try {
@@ -187,5 +178,98 @@ router.get(
     }
   },
 );
+
+/* -------------------------------------------------------------------------- */
+/*                               🔹 EMAIL OTP                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * STEP 1: Send OTP to email
+ */
+router.post("/send-email-otp", async (req: Request, res: Response) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) return res.status(400).json({ error: "Email required" });
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await prisma.emailOtp.create({
+      data: {
+        email,
+        code,
+        expiresAt,
+      },
+    });
+
+    await sendEmailOTP(email, code);
+
+    res.json({ success: true, message: "OTP sent to email" });
+  } catch (error) {
+    console.error("OTP request error:", error);
+    res.status(500).json({ error: "Failed to send OTP" });
+  }
+});
+
+/**
+ * STEP 2: Verify OTP + Login / Auto-create user
+ */
+router.post("/verify-email-otp", async (req: Request, res: Response) => {
+  try {
+    const { email, code } = req.body;
+
+    if (!email || !code)
+      return res.status(400).json({ error: "Email & code required" });
+
+    const record = await prisma.emailOtp.findFirst({
+      where: { 
+        email, 
+        code,
+        used: false,
+        expiresAt: { gt: new Date() }
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (!record) {
+      return res.status(400).json({ error: "Invalid or expired code" });
+    }
+
+    await prisma.emailOtp.update({
+      where: { id: record.id },
+      data: { used: true }
+    });
+
+    let user = await prisma.user.findUnique({ where: { email } });
+
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          email,
+          hasCompletedOnboarding: false,
+        },
+      });
+    }
+
+    const token = generateToken(user.id, user.isAdmin);
+
+    res.json({
+      user: {
+        id: user.id,
+        phone: user.phone,
+        email: user.email,
+        name: user.name,
+        emirate: user.emirate,
+        isAdmin: user.isAdmin,
+        hasCompletedOnboarding: user.hasCompletedOnboarding,
+      },
+      token,
+    });
+  } catch (error) {
+    console.error("OTP verify error:", error);
+    res.status(500).json({ error: "OTP verification failed" });
+  }
+});
 
 export default router;
