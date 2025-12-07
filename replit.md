@@ -20,8 +20,15 @@ Preferred communication style: Simple, everyday language.
 
 ### New Onboarding Flow
 - **SplashScreen**: Animated THE LAMORAH logo (2.5s auto-transition)
-- **LoginScreen**: Facebook/phone login options with terms links
+- **LoginScreen**: Facebook/phone/email login options with terms links
+- **OtpScreen**: 6-digit email OTP verification with resend countdown
 - **EmirateSelectionScreen**: 7 UAE emirates + Al Ain selection
+
+### Email OTP Authentication (December 2025)
+- Email login now uses OTP instead of password
+- Backend endpoints: /auth/send-email-otp, /auth/verify-email-otp
+- OTP expires after 10 minutes, can only be used once
+- Auto-creates user on first login
 
 ### Updated Main App
 - **SwipeScreen**: Skip/Save/Reveal actions, Explore Collections button
@@ -43,6 +50,7 @@ Preferred communication style: Simple, everyday language.
 Stack Navigator:
 ├── Splash (initial if not onboarded)
 ├── Login
+├── OtpScreen (email OTP verification)
 ├── EmirateSelection
 ├── Terms
 ├── Privacy
