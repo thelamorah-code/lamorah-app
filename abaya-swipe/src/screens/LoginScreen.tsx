@@ -144,12 +144,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       try {
         result = await apiService.login({ email, password });
       } catch (loginError: any) {
-        if (loginError?.response?.status === 401) {
-          setErrorMessage('Invalid email or password. Please try again.');
-          setLoading(false);
-          return;
-        } else if (loginError?.response?.status === 404) {
-          result = await apiService.register({ email, password });
+        if (loginError?.response?.status === 401 || loginError?.response?.status === 404) {
+          try {
+            result = await apiService.register({ email, password });
+          } catch (registerError: any) {
+            if (registerError?.response?.status === 400 && 
+                registerError?.response?.data?.error === 'User already exists') {
+              setErrorMessage('Invalid email or password. Please try again.');
+              setLoading(false);
+              return;
+            }
+            throw registerError;
+          }
         } else {
           throw loginError;
         }
