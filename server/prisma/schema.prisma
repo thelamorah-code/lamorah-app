@@ -321,4 +321,16 @@ model BadgeCalculation {
   thresholds      Json
 
   @@map("badge_calculations")
+  model EmailOtp {
+    id        String   @id @default(uuid())
+    email     String
+    code      String
+    expiresAt DateTime
+    used      Boolean  @default(false)
+    createdAt DateTime @default(now())
+
+    @@index([email])
+    @@map("email_otps")
+  }
+
 }
