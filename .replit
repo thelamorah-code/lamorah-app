@@ -58,17 +58,17 @@ waitForPort = 8080
 [workflows.workflow.metadata]
 outputType = "console"
 
+# ---------------------------
+# PORT MAPPINGS (CLEANED)
+# ---------------------------
+
 [[ports]]
 localPort = 3000
 externalPort = 3000
 
 [[ports]]
 localPort = 5000
-externalPort = 80
-
-[[ports]]
-localPort = 5001
-externalPort = 80
+externalPort = 80 # MAIN APP
 
 [[ports]]
 localPort = 8080
