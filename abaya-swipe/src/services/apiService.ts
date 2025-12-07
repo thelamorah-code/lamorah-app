@@ -1,9 +1,8 @@
 import axios from "axios";
 
-// Detect Replit backend automatically.
-// Later, when you give me your Preview URL, I will replace the fallback.
+// FINAL BACKEND URL (Replit — public & correct)
 const BACKEND_URL =
-  process.env.EXPO_PUBLIC_API_URL || "https://your-backend-url.repl.co/api"; // temporary placeholder
+  "https://dbe3b840-8dc0-47e5-9296-51ff3bb81591-00-35yjk0dqipuoz.spock.replit.dev:3000/api";
 
 const api = axios.create({
   baseURL: BACKEND_URL,
