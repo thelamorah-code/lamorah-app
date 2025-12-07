@@ -15,14 +15,8 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const response = await api.post('/auth/login', { email, password });
-      const { user, token } = response.data;
-
-      if (!user.isAdmin) {
-        setError('Access denied. Admin privileges required.');
-        setLoading(false);
-        return;
-      }
+      const response = await api.post('/admin/login', { email, password });
+      const { token } = response.data;
 
       localStorage.setItem('adminToken', token);
       navigate('/');

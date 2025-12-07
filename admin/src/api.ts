@@ -1,9 +1,8 @@
 import axios from "axios";
 
-// THE LAMORAH Backend – Replit public URL
+// THE LAMORAH Backend - use relative URL, Vite proxy forwards to backend
 const api = axios.create({
-  baseURL:
-    "https://dbe3b840-8dc0-47e5-9296-51ff3bb81591-00-35yjk0dqipuoz.spock.replit.dev:3000/api",
+  baseURL: "/api",
   headers: {
     "Content-Type": "application/json",
   },
