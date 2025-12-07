@@ -24,9 +24,11 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
 app.use(cors({
-  origin: ['http://localhost:5000', 'http://0.0.0.0:5000', process.env.FRONTEND_URL || '*'],
+  origin: true,
   credentials: true
 }));
 app.use(morgan('dev'));

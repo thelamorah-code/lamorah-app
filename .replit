@@ -38,13 +38,13 @@ waitForPort = 5000
 name = "Backend API"
 author = "agent"
 
+[workflows.workflow.metadata]
+outputType = "console"
+
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd server && npm run dev"
 waitForPort = 3000
-
-[workflows.workflow.metadata]
-outputType = "console"
 
 [[workflows.workflow]]
 name = "Admin Panel"
@@ -63,10 +63,6 @@ localPort = 3000
 externalPort = 3000
 
 [[ports]]
-localPort = 5000
-externalPort = 80
-
-[[ports]]
 localPort = 8080
 externalPort = 8080
 
@@ -77,10 +73,6 @@ externalPort = 8081
 [[ports]]
 localPort = 43423
 externalPort = 3001
-
-[[ports]]
-localPort = 44969
-externalPort = 3002
 
 [nix]
 channel = "stable-25_05"

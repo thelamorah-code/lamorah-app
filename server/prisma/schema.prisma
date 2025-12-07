@@ -8,30 +8,29 @@ datasource db {
 }
 
 model User {
-  id                String    @id @default(uuid())
-  phone             String?   @unique
-  email             String?   @unique
-  passwordHash      String?
-  facebookId        String?   @unique
-  name              String?
-  emirate           String?
-  isAdmin           Boolean   @default(false)
-  notificationsEnabled Boolean @default(true)
-  hasSeenTutorial   Boolean   @default(false)
-  hasCompletedOnboarding Boolean @default(false)
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  savedAbayas       SavedAbaya[]
-  cart              Cart?
-  orders            Order[]
-  reviews           Review[]
-  behaviorEvents    BehaviorEvent[]
-  friends           Friend[]        @relation("UserFriends")
-  friendOf          Friend[]        @relation("FriendOf")
-  opinionRequests   OpinionRequest[] @relation("RequestedBy")
-  receivedOpinions  OpinionRequest[] @relation("RequestedTo")
-  deviceTokens      DeviceToken[]
+  id                     String           @id @default(uuid())
+  phone                  String?          @unique
+  email                  String?          @unique
+  passwordHash           String?
+  facebookId             String?          @unique
+  name                   String?
+  emirate                String?
+  isAdmin                Boolean          @default(false)
+  notificationsEnabled   Boolean          @default(true)
+  hasSeenTutorial        Boolean          @default(false)
+  hasCompletedOnboarding Boolean          @default(false)
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  behaviorEvents         BehaviorEvent[]
+  cart                   Cart?
+  deviceTokens           DeviceToken[]
+  friendOf               Friend[]         @relation("FriendOf")
+  friends                Friend[]         @relation("UserFriends")
+  receivedOpinions       OpinionRequest[] @relation("RequestedTo")
+  opinionRequests        OpinionRequest[] @relation("RequestedBy")
+  orders                 Order[]
+  reviews                Review[]
+  savedAbayas            SavedAbaya[]
 
   @@map("users")
 }
@@ -42,7 +41,6 @@ model DeviceToken {
   token     String   @unique
   platform  String
   createdAt DateTime @default(now())
-
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("device_tokens")
@@ -56,54 +54,48 @@ model Friend {
   name      String?
   isUser    Boolean  @default(false)
   createdAt DateTime @default(now())
-
+  friend    User     @relation("FriendOf", fields: [friendId], references: [id], onDelete: Cascade)
   user      User     @relation("UserFriends", fields: [userId], references: [id], onDelete: Cascade)
-  friend    User?    @relation("FriendOf", fields: [friendId], references: [id], onDelete: Cascade)
 
   @@unique([userId, friendId])
   @@map("friends")
 }
 
 model Abaya {
-  id              String   @id @default(uuid())
-  name            String
-  brand           String   @default("THE LAMORAH")
-  description     String
-  material        String
-  price           Float
-  category        String
-  availabilityType String  @default("Both")
-  isActive        Boolean  @default(true)
-  colors          String[]
-  style           String?
-  fabric          String?
-  sizes           String[] @default(["S", "M", "L", "XL"])
-  
-  swipeCountRight Int      @default(0)
-  saves           Int      @default(0)
-  gifts           Int      @default(0)
-  reveals         Int      @default(0)
-  purchases       Int      @default(0)
-  
-  likedScore      Float    @default(0)
-  savedScore      Float    @default(0)
-  giftScore       Float    @default(0)
-  
-  isMostLiked     Boolean  @default(false)
-  isMostSaved     Boolean  @default(false)
-  isMostGifted    Boolean  @default(false)
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  images          AbayaImage[]
-  shippingFees    ShippingFee[]
-  savedBy         SavedAbaya[]
-  cartItems       CartItem[]
-  orderItems      OrderItem[]
-  reviews         Review[]
-  behaviorEvents  BehaviorEvent[]
-  opinionRequests OpinionRequest[]
+  id               String           @id @default(uuid())
+  name             String
+  brand            String           @default("THE LAMORAH")
+  description      String
+  material         String
+  price            Float
+  category         String
+  availabilityType String           @default("Both")
+  isActive         Boolean          @default(true)
+  colors           String[]
+  style            String?
+  fabric           String?
+  swipeCountRight  Int              @default(0)
+  saves            Int              @default(0)
+  gifts            Int              @default(0)
+  reveals          Int              @default(0)
+  purchases        Int              @default(0)
+  likedScore       Float            @default(0)
+  savedScore       Float            @default(0)
+  giftScore        Float            @default(0)
+  isMostLiked      Boolean          @default(false)
+  isMostSaved      Boolean          @default(false)
+  isMostGifted     Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  sizes            String[]         @default(["S", "M", "L", "XL"])
+  images           AbayaImage[]
+  behaviorEvents   BehaviorEvent[]
+  cartItems        CartItem[]
+  opinionRequests  OpinionRequest[]
+  orderItems       OrderItem[]
+  reviews          Review[]
+  savedBy          SavedAbaya[]
+  shippingFees     ShippingFee[]
 
   @@map("abayas")
 }
@@ -115,7 +107,6 @@ model AbayaImage {
   isPrimary Boolean  @default(false)
   order     Int      @default(0)
   createdAt DateTime @default(now())
-
   abaya     Abaya    @relation(fields: [abayaId], references: [id], onDelete: Cascade)
 
   @@map("abaya_images")
@@ -129,7 +120,6 @@ model ShippingFee {
   fee       Float
   isDefault Boolean  @default(false)
   createdAt DateTime @default(now())
-
   abaya     Abaya?   @relation(fields: [abayaId], references: [id], onDelete: Cascade)
 
   @@map("shipping_fees")
@@ -140,9 +130,8 @@ model SavedAbaya {
   userId    String
   abayaId   String
   createdAt DateTime @default(now())
-
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   abaya     Abaya    @relation(fields: [abayaId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, abayaId])
   @@map("saved_abayas")
@@ -153,125 +142,118 @@ model Cart {
   userId    String     @unique
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
-
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   items     CartItem[]
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("carts")
 }
 
 model CartItem {
-  id              String   @id @default(uuid())
-  cartId          String
-  abayaId         String
-  quantity        Int      @default(1)
-  isCustom        Boolean  @default(false)
-  customSize      String?
-  customNotes     String?
-  selectedColor   String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  cart            Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  abaya           Abaya    @relation(fields: [abayaId], references: [id], onDelete: Cascade)
+  id            String   @id @default(uuid())
+  cartId        String
+  abayaId       String
+  quantity      Int      @default(1)
+  isCustom      Boolean  @default(false)
+  customSize    String?
+  customNotes   String?
+  selectedColor String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  abaya         Abaya    @relation(fields: [abayaId], references: [id], onDelete: Cascade)
+  cart          Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
 
   @@map("cart_items")
 }
 
 model ShippingAddress {
-  id        String   @id @default(uuid())
-  userId    String
-  name      String
-  phone     String
-  address   String
-  city      String
-  emirate   String?
-  country   String
+  id         String   @id @default(uuid())
+  userId     String
+  name       String
+  phone      String
+  address    String
+  city       String
+  emirate    String?
+  country    String
   postalCode String?
-  isDefault Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  orders    Order[]
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  orders     Order[]
 
   @@map("shipping_addresses")
 }
 
 model Order {
-  id                String      @id @default(uuid())
+  id                String           @id @default(uuid())
   userId            String
   shippingAddressId String?
   subtotal          Float
   shippingFee       Float
   total             Float
-  paymentStatus     String      @default("pending")
-  orderStatus       String      @default("pending")
+  paymentStatus     String           @default("pending")
+  orderStatus       String           @default("pending")
   stripeSessionId   String?
   stripePaymentId   String?
   notes             String?
-  isGift            Boolean     @default(false)
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
-
-  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  shippingAddress   ShippingAddress? @relation(fields: [shippingAddressId], references: [id])
-  items             OrderItem[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  isGift            Boolean          @default(false)
   giftDetails       GiftOrder?
+  items             OrderItem[]
+  shippingAddress   ShippingAddress? @relation(fields: [shippingAddressId], references: [id])
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("orders")
 }
 
 model GiftOrder {
-  id                  String   @id @default(uuid())
-  orderId             String   @unique
-  recipientName       String
-  recipientPhone      String
-  message             String?
-  notifyNow           Boolean  @default(true)
-  sizingToken         String   @unique @default(uuid())
-  sizingSubmitted     Boolean  @default(false)
-  sizingSubmittedAt   DateTime?
-  buyerNotified       Boolean  @default(false)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  measurements        RecipientMeasurements?
+  id                String                 @id @default(uuid())
+  orderId           String                 @unique
+  recipientName     String
+  recipientPhone    String
+  message           String?
+  notifyNow         Boolean                @default(true)
+  sizingToken       String                 @unique @default(uuid())
+  sizingSubmitted   Boolean                @default(false)
+  sizingSubmittedAt DateTime?
+  buyerNotified     Boolean                @default(false)
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  order             Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  measurements      RecipientMeasurements?
 
   @@map("gift_orders")
 }
 
 model RecipientMeasurements {
-  id            String   @id @default(uuid())
-  giftOrderId   String   @unique
-  height        Float?
-  bust          Float?
-  shoulder      Float?
-  sleeve        Float?
-  length        Float?
-  notes         String?
-  photoUrl      String?
-  createdAt     DateTime @default(now())
-
-  giftOrder     GiftOrder @relation(fields: [giftOrderId], references: [id], onDelete: Cascade)
+  id          String    @id @default(uuid())
+  giftOrderId String    @unique
+  height      Float?
+  bust        Float?
+  shoulder    Float?
+  sleeve      Float?
+  length      Float?
+  notes       String?
+  photoUrl    String?
+  createdAt   DateTime  @default(now())
+  giftOrder   GiftOrder @relation(fields: [giftOrderId], references: [id], onDelete: Cascade)
 
   @@map("recipient_measurements")
 }
 
 model OrderItem {
-  id              String   @id @default(uuid())
-  orderId         String
-  abayaId         String
-  quantity        Int
-  price           Float
-  isCustom        Boolean  @default(false)
-  customSize      String?
-  customNotes     String?
-  selectedColor   String?
-  createdAt       DateTime @default(now())
-
-  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  abaya           Abaya    @relation(fields: [abayaId], references: [id])
+  id            String   @id @default(uuid())
+  orderId       String
+  abayaId       String
+  quantity      Int
+  price         Float
+  isCustom      Boolean  @default(false)
+  customSize    String?
+  customNotes   String?
+  selectedColor String?
+  createdAt     DateTime @default(now())
+  abaya         Abaya    @relation(fields: [abayaId], references: [id])
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@map("order_items")
 }
@@ -288,16 +270,14 @@ model Review {
   adminNote String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   abaya     Abaya    @relation(fields: [abayaId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("reviews")
 }
 
 model OpinionRequest {
   id          String   @id @default(uuid())
-  token       String   @unique @default(uuid())
   requesterId String
   friendId    String
   abayaId     String
@@ -306,26 +286,25 @@ model OpinionRequest {
   status      String   @default("pending")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
-  requester   User     @relation("RequestedBy", fields: [requesterId], references: [id], onDelete: Cascade)
-  friend      User     @relation("RequestedTo", fields: [friendId], references: [id], onDelete: Cascade)
+  token       String   @unique @default(uuid())
   abaya       Abaya    @relation(fields: [abayaId], references: [id], onDelete: Cascade)
+  friend      User     @relation("RequestedTo", fields: [friendId], references: [id], onDelete: Cascade)
+  requester   User     @relation("RequestedBy", fields: [requesterId], references: [id], onDelete: Cascade)
 
   @@map("opinion_requests")
 }
 
 model BehaviorEvent {
-  id         String   @id @default(uuid())
-  userId     String
-  abayaId    String?
-  eventType  String
-  category   String?
-  emirate    String?
-  metadata   Json?
-  createdAt  DateTime @default(now())
-
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  abaya      Abaya?   @relation(fields: [abayaId], references: [id], onDelete: SetNull)
+  id        String   @id @default(uuid())
+  userId    String
+  abayaId   String?
+  eventType String
+  category  String?
+  emirate   String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  abaya     Abaya?   @relation(fields: [abayaId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, eventType])
   @@index([abayaId, eventType])
