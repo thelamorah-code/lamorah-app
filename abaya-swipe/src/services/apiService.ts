@@ -79,13 +79,16 @@ export const apiService = {
 
   // ⭐ NEW — REQUEST EMAIL OTP
   async requestEmailOtp(params: { email: string }) {
-    const response = await api.post("/auth/request-email-otp", params);
+    const response = await api.post("/auth/send-email-otp", params);
     return response.data;
   },
 
   // ⭐ NEW — VERIFY EMAIL OTP
   async verifyEmailOtp(params: { email: string; otp: string }) {
-    const response = await api.post("/auth/verify-email-otp", params);
+    const response = await api.post("/auth/verify-email-otp", {
+      email: params.email,
+      code: params.otp,
+    });
 
     if (response.data.token) {
       await AsyncStorage.setItem("authToken", response.data.token);

@@ -164,7 +164,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   const handleSuccessfulLogin = async (result: any) => {
     if (result?.user) {
-      await storageService.setUserSettings({
+      await storageService.updateUserSettings({
         emirate: result.user.emirate || null,
         hasSeenTutorial: result.user.hasSeenTutorial ?? false,
         hasCompletedOnboarding: result.user.hasCompletedOnboarding ?? false,
@@ -627,6 +627,9 @@ const styles = StyleSheet.create({
   modalTitle: {
     color: "#FFF",
     fontSize: 18,
+  },
+  closeButton: {
+    padding: 4,
   },
   closeButtonText: {
     color: "#999",

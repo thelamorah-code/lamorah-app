@@ -7,6 +7,7 @@ import { storageService } from '../services/storageService';
 
 import { SplashScreen } from '../screens/SplashScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { OtpScreen } from '../screens/OtpScreen';
 import { EmirateSelectionScreen } from '../screens/EmirateSelectionScreen';
 import { TermsScreen } from '../screens/TermsScreen';
 import { PrivacyScreen } from '../screens/PrivacyScreen';
@@ -118,6 +119,7 @@ export const AppNavigator = () => {
       >
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="OtpScreen" component={OtpScreen} />
         <Stack.Screen name="EmirateSelection" component={EmirateSelectionScreen} />
         <Stack.Screen name="Terms" component={TermsScreen} />
         <Stack.Screen name="Privacy" component={PrivacyScreen} />
