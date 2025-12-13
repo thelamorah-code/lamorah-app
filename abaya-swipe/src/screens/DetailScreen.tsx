@@ -334,12 +334,12 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
             </View>
 
             {giftStep === 'form' && (
-              <>
+              <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.giftAbayaPreview}>
                   <Image
                     source={{ uri: abaya.images[0] }}
                     style={styles.giftAbayaImage}
-                    resizeMode="cover"
+                    resizeMode="contain"
                   />
                   <View style={styles.giftAbayaInfo}>
                     <Text style={styles.giftAbayaName}>{abaya.name}</Text>
@@ -410,7 +410,7 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
                 >
                   <Text style={styles.modalButtonText}>Continue</Text>
                 </TouchableOpacity>
-              </>
+              </ScrollView>
             )}
 
             {giftStep === 'confirm' && (
@@ -581,12 +581,12 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
             </View>
 
             {opinionStep === 'form' && (
-              <>
+              <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.giftAbayaPreview}>
                   <Image
                     source={{ uri: abaya.images[0] }}
                     style={styles.giftAbayaImage}
-                    resizeMode="cover"
+                    resizeMode="contain"
                   />
                   <View style={styles.giftAbayaInfo}>
                     <Text style={styles.giftAbayaName}>{abaya.name}</Text>
@@ -666,7 +666,7 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
                     <Text style={styles.modalButtonText}>Send Request</Text>
                   )}
                 </TouchableOpacity>
-              </>
+              </ScrollView>
             )}
 
             {opinionStep === 'success' && (
@@ -1142,6 +1142,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     padding: 24,
     paddingBottom: 40,
+    maxHeight: '90%',
   },
   modalHeader: {
     flexDirection: 'row',
