@@ -18,6 +18,7 @@ import { DetailScreen } from '../screens/DetailScreen';
 import { ExploreCollectionsScreen } from '../screens/ExploreCollectionsScreen';
 import { CategorySwipeScreen } from '../screens/CategorySwipeScreen';
 import { OpinionResponseScreen } from '../screens/OpinionResponseScreen';
+import { CartScreen } from '../screens/CartScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -142,6 +143,14 @@ export const AppNavigator = () => {
           component={OpinionResponseScreen}
           options={{
             presentation: 'card',
+          }}
+        />
+        <Stack.Screen
+          name="Cart"
+          component={CartScreen}
+          options={{
+            presentation: 'modal',
+            animation: 'slide_from_bottom',
           }}
         />
       </Stack.Navigator>

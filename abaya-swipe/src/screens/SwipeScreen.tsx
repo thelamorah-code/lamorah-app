@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   TouchableOpacity,
 } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import Swiper from "react-native-deck-swiper";
 import { SwipeCard } from "../components/SwipeCard";
 import { ProfileIcon } from "../components/ProfileIcon";
@@ -31,6 +32,7 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [useBackend, setUseBackend] = useState(false);
   const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
+  const [cartCount, setCartCount] = useState(0);
 
   const swiperRef = useRef<any>(null);
 
@@ -39,6 +41,17 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
     checkTutorial();
     loadUserData();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCartCount();
+    }, [])
+  );
+
+  const loadCartCount = async () => {
+    const count = await storageService.getCartCount();
+    setCartCount(count);
+  };
 
   const loadUserData = async () => {
     try {
@@ -198,6 +211,17 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
           >
             <Text style={styles.headerButtonIcon}>↻</Text>
           </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.headerButton}
+            onPress={() => navigation.navigate("Cart")}
+          >
+            <Text style={styles.headerButtonIcon}>🛒</Text>
+            {cartCount > 0 && (
+              <View style={styles.cartBadge}>
+                <Text style={styles.cartBadgeText}>{cartCount > 9 ? '9+' : cartCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
           <ProfileIcon
             name={currentUser?.name}
             size={40}
@@ -305,6 +329,25 @@ const styles = StyleSheet.create({
   headerButtonIcon: {
     fontSize: 18,
     color: "#FFD700",
+  },
+
+  cartBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    backgroundColor: "#FFD700",
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 4,
+  },
+
+  cartBadgeText: {
+    fontSize: 10,
+    color: "#000",
+    fontWeight: "700",
   },
 
   cardContainer: {

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Abaya, UserPreferences, SwipeData, UserSettings, UserInteraction, InteractionStats, InteractionType } from '../types';
+import { Abaya, UserPreferences, SwipeData, UserSettings, UserInteraction, InteractionStats, InteractionType, CartItem, CartItemSize } from '../types';
 
 const LIKED_ABAYAS_KEY = '@liked_abayas';
 const USER_PREFERENCES_KEY = '@user_preferences';
@@ -9,6 +9,7 @@ const USER_INTERACTIONS_KEY = '@user_interactions';
 const INTERACTION_STATS_KEY = '@interaction_stats';
 const DETAIL_VIEW_START_KEY = '@detail_view_start';
 const REJECTED_ABAYAS_KEY = '@rejected_abayas';
+const CART_KEY = '@cart';
 
 const REJECTED_EXPIRY_HOURS = 48;
 
@@ -432,5 +433,84 @@ export const storageService = {
 
   async logout(): Promise<void> {
     await this.clearAllData();
+  },
+
+  async getCart(): Promise<CartItem[]> {
+    try {
+      const data = await AsyncStorage.getItem(CART_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (error) {
+      console.error('Error getting cart:', error);
+      return [];
+    }
+  },
+
+  async addToCart(abaya: Abaya, size: CartItemSize): Promise<CartItem> {
+    try {
+      const cart = await this.getCart();
+      const cartItem: CartItem = {
+        id: `cart_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        abaya,
+        size,
+        addedAt: Date.now(),
+      };
+      cart.push(cartItem);
+      await AsyncStorage.setItem(CART_KEY, JSON.stringify(cart));
+      return cartItem;
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+      throw error;
+    }
+  },
+
+  async removeFromCart(cartItemId: string): Promise<void> {
+    try {
+      const cart = await this.getCart();
+      const filtered = cart.filter(item => item.id !== cartItemId);
+      await AsyncStorage.setItem(CART_KEY, JSON.stringify(filtered));
+    } catch (error) {
+      console.error('Error removing from cart:', error);
+    }
+  },
+
+  async updateCartItemSize(cartItemId: string, size: CartItemSize): Promise<void> {
+    try {
+      const cart = await this.getCart();
+      const index = cart.findIndex(item => item.id === cartItemId);
+      if (index !== -1) {
+        cart[index].size = size;
+        await AsyncStorage.setItem(CART_KEY, JSON.stringify(cart));
+      }
+    } catch (error) {
+      console.error('Error updating cart item size:', error);
+    }
+  },
+
+  async getCartCount(): Promise<number> {
+    try {
+      const cart = await this.getCart();
+      return cart.length;
+    } catch (error) {
+      console.error('Error getting cart count:', error);
+      return 0;
+    }
+  },
+
+  async clearCart(): Promise<void> {
+    try {
+      await AsyncStorage.setItem(CART_KEY, JSON.stringify([]));
+    } catch (error) {
+      console.error('Error clearing cart:', error);
+    }
+  },
+
+  async isInCart(abayaId: string): Promise<boolean> {
+    try {
+      const cart = await this.getCart();
+      return cart.some(item => item.abaya.id === abayaId);
+    } catch (error) {
+      console.error('Error checking cart status:', error);
+      return false;
+    }
   }
 };

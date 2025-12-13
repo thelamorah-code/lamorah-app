@@ -84,3 +84,17 @@ export interface UserSettings {
   hasCompletedOnboarding: boolean;
   morningNotificationsEnabled: boolean;
 }
+
+export interface CartItemSize {
+  selectedSize: 'XS' | 'S' | 'M' | 'L' | 'XL' | 'custom';
+  customHeight?: string;
+  customSleeveLength?: string;
+  customNotes?: string;
+}
+
+export interface CartItem {
+  id: string;
+  abaya: Abaya;
+  size: CartItemSize;
+  addedAt: number;
+}

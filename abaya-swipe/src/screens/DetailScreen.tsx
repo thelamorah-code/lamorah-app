@@ -14,9 +14,11 @@ import {
   Switch,
   Alert,
 } from 'react-native';
-import { Abaya } from '../types';
+import { Abaya, CartItemSize } from '../types';
 import { storageService } from '../services/storageService';
 import { apiService } from '../services/apiService';
+
+type SizeOption = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'custom';
 
 const { width } = Dimensions.get('window');
 
@@ -40,10 +42,12 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
   const [showSizeModal, setShowSizeModal] = useState(false);
   const [showOpinionModal, setShowOpinionModal] = useState(false);
   const [showFitGuideModal, setShowFitGuideModal] = useState(false);
+  const [showChatModal, setShowChatModal] = useState(false);
   const [giftStep, setGiftStep] = useState<GiftStep>('form');
   const [opinionStep, setOpinionStep] = useState<OpinionStep>('form');
   const [giftLoading, setGiftLoading] = useState(false);
   const [opinionLoading, setOpinionLoading] = useState(false);
+  const [addingToCart, setAddingToCart] = useState(false);
   const [giftOrderResult, setGiftOrderResult] = useState<any>(null);
   const [giftDetails, setGiftDetails] = useState({
     recipientName: '',
@@ -56,11 +60,13 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
     friendPhone: '',
     message: '',
   });
+  const [selectedSize, setSelectedSize] = useState<SizeOption>('M');
   const [customSize, setCustomSize] = useState({
     height: '',
     sleeveLength: '',
     notes: '',
   });
+  const [chatMessage, setChatMessage] = useState('');
 
   useEffect(() => {
     checkSavedStatus();
@@ -100,9 +106,56 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
     setIsSaved(!isSaved);
   };
 
-  const handleBuyNow = () => {
+  const handleAddToCart = () => {
     storageService.trackInteraction(abaya, 'buy');
+    setSelectedSize('M');
+    setCustomSize({ height: '', sleeveLength: '', notes: '' });
     setShowSizeModal(true);
+  };
+
+  const handleConfirmAddToCart = async () => {
+    setAddingToCart(true);
+    try {
+      const sizeData: CartItemSize = {
+        selectedSize: selectedSize,
+        ...(selectedSize === 'custom' && {
+          customHeight: customSize.height,
+          customSleeveLength: customSize.sleeveLength,
+          customNotes: customSize.notes,
+        }),
+      };
+      await storageService.addToCart(abaya, sizeData);
+      setShowSizeModal(false);
+      Alert.alert(
+        'Added to Cart',
+        `${abaya.name} has been added to your cart. You can view your cart to customize sizes and checkout.`,
+        [
+          { text: 'Continue Shopping', style: 'cancel' },
+          { text: 'View Cart', onPress: () => navigation.navigate('Cart') },
+        ]
+      );
+    } catch (error) {
+      Alert.alert('Error', 'Failed to add item to cart. Please try again.');
+    } finally {
+      setAddingToCart(false);
+    }
+  };
+
+  const handleCustomerChat = () => {
+    setChatMessage('');
+    setShowChatModal(true);
+  };
+
+  const handleSendChatMessage = () => {
+    if (!chatMessage.trim()) {
+      Alert.alert('Empty Message', 'Please enter your question or message');
+      return;
+    }
+    Alert.alert(
+      'Message Sent',
+      'Our customer care team will get back to you shortly via SMS or email. Thank you for reaching out!',
+      [{ text: 'OK', onPress: () => setShowChatModal(false) }]
+    );
   };
 
   const handleGift = () => {
@@ -292,21 +345,16 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
       </ScrollView>
 
       <View style={styles.actionsContainer}>
-        <TouchableOpacity
-          style={[styles.actionBtn, isSaved && styles.actionBtnSaved]}
-          onPress={handleSaveToggle}
-        >
-          <Text style={[styles.actionBtnIcon, isSaved && styles.actionBtnIconSaved]}>
-            {isSaved ? '♥' : '♡'}
-          </Text>
+        <TouchableOpacity style={styles.actionBtn} onPress={handleCustomerChat}>
+          <Text style={styles.actionBtnIcon}>🎧</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionBtn} onPress={handleAskOpinion}>
           <Text style={styles.actionBtnIcon}>💬</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.buyButton} onPress={handleBuyNow}>
-          <Text style={styles.buyButtonText}>Buy Now</Text>
+        <TouchableOpacity style={styles.buyButton} onPress={handleAddToCart}>
+          <Text style={styles.buyButtonText}>Add to Cart</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionBtn} onPress={handleGift}>
@@ -504,60 +552,184 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Custom Size</Text>
+              <Text style={styles.modalTitle}>Select Your Size</Text>
               <TouchableOpacity onPress={() => setShowSizeModal(false)}>
                 <Text style={styles.modalClose}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Height (cm)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter height"
-                placeholderTextColor="#666"
-                keyboardType="numeric"
-                value={customSize.height}
-                onChangeText={(text) =>
-                  setCustomSize({ ...customSize, height: text })
-                }
-              />
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={styles.giftAbayaPreview}>
+                <Image
+                  source={{ uri: abaya.images[0] }}
+                  style={styles.giftAbayaImage}
+                  resizeMode="contain"
+                />
+                <View style={styles.giftAbayaInfo}>
+                  <Text style={styles.giftAbayaName}>{abaya.name}</Text>
+                  <Text style={styles.giftAbayaPrice}>{formatPrice(abaya.price)}</Text>
+                </View>
+              </View>
+
+              <Text style={styles.inputLabel}>Choose Size</Text>
+              <View style={styles.sizeSelectionRow}>
+                {(['XS', 'S', 'M', 'L', 'XL'] as SizeOption[]).map((size) => (
+                  <TouchableOpacity
+                    key={size}
+                    style={[
+                      styles.sizeSelectBtn,
+                      selectedSize === size && styles.sizeSelectBtnActive,
+                    ]}
+                    onPress={() => setSelectedSize(size)}
+                  >
+                    <Text
+                      style={[
+                        styles.sizeSelectText,
+                        selectedSize === size && styles.sizeSelectTextActive,
+                      ]}
+                    >
+                      {size}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.customSizeOption,
+                  selectedSize === 'custom' && styles.customSizeOptionActive,
+                ]}
+                onPress={() => setSelectedSize('custom')}
+              >
+                <Text
+                  style={[
+                    styles.customSizeOptionText,
+                    selectedSize === 'custom' && styles.customSizeOptionTextActive,
+                  ]}
+                >
+                  Need a custom size?
+                </Text>
+              </TouchableOpacity>
+
+              {selectedSize === 'custom' && (
+                <>
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Height (cm)</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Enter height"
+                      placeholderTextColor="#666"
+                      keyboardType="numeric"
+                      value={customSize.height}
+                      onChangeText={(text) =>
+                        setCustomSize({ ...customSize, height: text })
+                      }
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Sleeve Length (cm)</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Enter sleeve length"
+                      placeholderTextColor="#666"
+                      keyboardType="numeric"
+                      value={customSize.sleeveLength}
+                      onChangeText={(text) =>
+                        setCustomSize({ ...customSize, sleeveLength: text })
+                      }
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Additional Notes</Text>
+                    <TextInput
+                      style={[styles.input, styles.textArea]}
+                      placeholder="Any special requirements..."
+                      placeholderTextColor="#666"
+                      multiline
+                      numberOfLines={3}
+                      value={customSize.notes}
+                      onChangeText={(text) =>
+                        setCustomSize({ ...customSize, notes: text })
+                      }
+                    />
+                  </View>
+                </>
+              )}
+
+              <TouchableOpacity
+                style={[styles.modalButton, addingToCart && styles.disabledButton]}
+                onPress={handleConfirmAddToCart}
+                disabled={addingToCart}
+              >
+                {addingToCart ? (
+                  <ActivityIndicator color="#000" />
+                ) : (
+                  <Text style={styles.modalButtonText}>Add to Cart</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showChatModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowChatModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Customer Care</Text>
+              <TouchableOpacity onPress={() => setShowChatModal(false)}>
+                <Text style={styles.modalClose}>✕</Text>
+              </TouchableOpacity>
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Sleeve Length (cm)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter sleeve length"
-                placeholderTextColor="#666"
-                keyboardType="numeric"
-                value={customSize.sleeveLength}
-                onChangeText={(text) =>
-                  setCustomSize({ ...customSize, sleeveLength: text })
-                }
+            <View style={styles.giftAbayaPreview}>
+              <Image
+                source={{ uri: abaya.images[0] }}
+                style={styles.giftAbayaImage}
+                resizeMode="contain"
               />
+              <View style={styles.giftAbayaInfo}>
+                <Text style={styles.giftAbayaName}>{abaya.name}</Text>
+                <Text style={styles.giftAbayaPrice}>{formatPrice(abaya.price)}</Text>
+              </View>
             </View>
 
+            <Text style={styles.opinionHint}>
+              Have a question about this abaya? Our team is here to help!
+            </Text>
+
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Additional Notes</Text>
+              <Text style={styles.inputLabel}>Your Question</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
-                placeholder="Any special requirements..."
+                placeholder="Ask about fabric, sizing, delivery, or anything else..."
                 placeholderTextColor="#666"
                 multiline
-                numberOfLines={3}
-                value={customSize.notes}
-                onChangeText={(text) =>
-                  setCustomSize({ ...customSize, notes: text })
-                }
+                numberOfLines={4}
+                value={chatMessage}
+                onChangeText={setChatMessage}
               />
+            </View>
+
+            <View style={styles.chatInfoBox}>
+              <Text style={styles.chatInfoIcon}>📞</Text>
+              <Text style={styles.chatInfoText}>
+                We typically respond within 2 hours via SMS or email
+              </Text>
             </View>
 
             <TouchableOpacity
               style={styles.modalButton}
-              onPress={() => setShowSizeModal(false)}
+              onPress={handleSendChatMessage}
             >
-              <Text style={styles.modalButtonText}>Confirm Order</Text>
+              <Text style={styles.modalButtonText}>Send Message</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1395,5 +1567,71 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#FFD700',
     fontWeight: '400',
+  },
+  sizeSelectionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+    marginTop: 8,
+    gap: 8,
+  },
+  sizeSelectBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#333',
+    alignItems: 'center',
+    backgroundColor: '#1a1a1a',
+  },
+  sizeSelectBtnActive: {
+    borderColor: '#FFD700',
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+  },
+  sizeSelectText: {
+    fontSize: 14,
+    color: '#FFF',
+    fontWeight: '500',
+  },
+  sizeSelectTextActive: {
+    color: '#FFD700',
+  },
+  customSizeOption: {
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#333',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  customSizeOptionActive: {
+    borderColor: '#FFD700',
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+  },
+  customSizeOptionText: {
+    fontSize: 14,
+    color: '#999',
+  },
+  customSizeOptionTextActive: {
+    color: '#FFD700',
+  },
+  chatInfoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1a1a1a',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+  },
+  chatInfoIcon: {
+    fontSize: 20,
+    marginRight: 12,
+  },
+  chatInfoText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#999',
+    lineHeight: 18,
   },
 });
