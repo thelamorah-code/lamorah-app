@@ -1,6 +1,7 @@
 import { Router, Response, Request } from 'express';
 import prisma from '../utils/prisma';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
+import { sendSMS } from '../services/twilioService';
 
 const router = Router();
 
@@ -85,9 +86,23 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       }
     });
 
+    const baseUrl = process.env.APP_URL || 'https://thelamorah.com';
+    const sizingUrl = `${baseUrl}/gift/sizing/${order.giftDetails?.sizingToken}`;
+
+    if (notifyNow !== false) {
+      const sender = await prisma.user.findUnique({ where: { id: userId } });
+      const senderName = sender?.name || 'Someone special';
+      
+      const smsMessage = message 
+        ? `Hi ${recipientName}! ${senderName} has sent you a gift from THE LAMORAH!\n\nTheir message: "${message}"\n\nPlease submit your measurements here: ${sizingUrl}`
+        : `Hi ${recipientName}! ${senderName} has sent you a gift from THE LAMORAH!\n\nPlease submit your measurements here: ${sizingUrl}`;
+      
+      await sendSMS(recipientPhone, smsMessage);
+    }
+
     res.json({
       order,
-      sizingUrl: `/gift/sizing/${order.giftDetails?.sizingToken}`
+      sizingUrl
     });
   } catch (error) {
     console.error('Create gift order error:', error);

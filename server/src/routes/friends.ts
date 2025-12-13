@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../utils/prisma';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
-import { sendWhatsAppMessage } from '../services/twilioService';
+import { sendSMS } from '../services/twilioService';
 
 const router = Router();
 
@@ -223,7 +223,7 @@ router.post('/opinion-request', authenticateToken, async (req: AuthRequest, res:
       ? `Hi ${friendName || 'there'}! ${requesterName} would like your opinion on an abaya from THE LAMORAH.\n\nTheir message: "${message}"\n\nTap here to share your thoughts: ${smsLink}`
       : `Hi ${friendName || 'there'}! ${requesterName} would like your opinion on an abaya from THE LAMORAH.\n\nTap here to share your thoughts: ${smsLink}`;
 
-    const messageSent = await sendWhatsAppMessage(friendPhone, whatsappMessage);
+    const messageSent = await sendSMS(friendPhone, whatsappMessage);
 
     res.json({
       success: true,

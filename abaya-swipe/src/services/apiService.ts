@@ -219,6 +219,17 @@ export const apiService = {
     return response.data;
   },
 
+  async createGiftOrder(params: {
+    abayaId: string;
+    recipientName: string;
+    recipientPhone: string;
+    message?: string;
+    notifyNow?: boolean;
+  }): Promise<{ order: any; sizingUrl: string }> {
+    const response = await api.post("/gifts", params);
+    return response.data;
+  },
+
   getAxiosInstance() {
     return api;
   },
