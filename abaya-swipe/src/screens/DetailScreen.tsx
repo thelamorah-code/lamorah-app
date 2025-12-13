@@ -345,20 +345,29 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
       </ScrollView>
 
       <View style={styles.actionsContainer}>
-        <TouchableOpacity style={styles.actionBtn} onPress={handleCustomerChat}>
-          <Text style={styles.actionBtnIcon}>🎧</Text>
+        <TouchableOpacity style={styles.actionBtnWithLabel} onPress={handleCustomerChat}>
+          <View style={styles.actionBtn}>
+            <Text style={styles.actionBtnIcon}>🎧</Text>
+          </View>
+          <Text style={styles.actionBtnLabel}>Chat</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionBtn} onPress={handleAskOpinion}>
-          <Text style={styles.actionBtnIcon}>💬</Text>
+        <TouchableOpacity style={styles.actionBtnWithLabel} onPress={handleAskOpinion}>
+          <View style={styles.actionBtn}>
+            <Text style={styles.actionBtnIcon}>💬</Text>
+          </View>
+          <Text style={styles.actionBtnLabel}>Ask Friend</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.buyButton} onPress={handleAddToCart}>
           <Text style={styles.buyButtonText}>Add to Cart</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionBtn} onPress={handleGift}>
-          <Text style={styles.actionBtnIcon}>🎁</Text>
+        <TouchableOpacity style={styles.actionBtnWithLabel} onPress={handleGift}>
+          <View style={styles.actionBtn}>
+            <Text style={styles.actionBtnIcon}>🎁</Text>
+          </View>
+          <Text style={styles.actionBtnLabel}>Gift</Text>
         </TouchableOpacity>
       </View>
 
@@ -1280,6 +1289,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#333',
     borderRadius: 28,
+  },
+  actionBtnWithLabel: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBtnLabel: {
+    fontSize: 10,
+    color: '#999',
+    marginTop: 4,
+    letterSpacing: 0.5,
   },
   actionBtnSaved: {
     borderColor: '#FFD700',
