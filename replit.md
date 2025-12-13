@@ -31,10 +31,18 @@ Preferred communication style: Simple, everyday language.
 - Auto-creates user on first login
 
 ### Updated Main App
-- **SwipeScreen**: Skip/Save/Reveal actions, Explore Collections button
-- **SavedScreen**: Grid view of liked abayas (renamed from Liked)
+- **SwipeScreen**: Swipe right (like for AI), swipe left (reject), deliberate save via heart icon
+- **SavedScreen**: Tabs for Saved (wishlist) and Rejected (48-hour temporary pool)
 - **ProfileScreen**: Emirate change, notification toggle, stats, logout
 - **DetailScreen**: Gift, Buy, and Custom Size modals
+
+### Swipe Logic Redesign (December 2025)
+- **Swipe Right**: Like for AI learning only (does NOT auto-save)
+- **Swipe Left**: Reject for AI learning + stores in 48-hour temporary pool
+- **Heart Icon**: Deliberate save action (goes to Saved/Wishlist, does NOT trigger swipe)
+- **Refresh Icon (↻)**: Reshuffles feed (does NOT undo swipes)
+- **Rejected Pool**: Temporary 48-hour storage, viewable in Saved tab, can move to Saved
+- **Clean Cards**: No overlay labels/badges, card fills 76% of screen height
 
 ### New Features
 - 4 abaya categories: Everyday, Occasion, Travel, Couture
