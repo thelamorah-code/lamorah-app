@@ -1,0 +1,199 @@
+This is a React Native swipe-based fashion app inspired by Tinder/Bumble.
+Do NOT change the visual brand (colors, typography, dark luxury style).
+Only fix layout, logic, and interactions described below.
+
+1. Card Layout (Critical Fix)
+Current problems
+
+Cards overlap each other
+
+Multiple cards are visible at once
+
+The product image does not dominate the screen
+
+Icons and text overlap the product name
+
+Required behavior
+
+Only ONE card visible at a time
+
+Card must cover 84–90% of screen height (like Tinder/Bumble)
+
+No stacked or layered card edges visible
+
+Swiping replaces the card cleanly (no overlap)
+
+Rounded corners are fine, but no layered borders or shadows
+
+2. Product Images (Multiple Images Per Product)
+
+Some products have more than one image
+
+Show small horizontal progress bars at the TOP of the image (like Instagram/Tinder)
+
+One bar per image
+
+Tapping the image switches to the next image
+
+Progress bars must NOT cover the product name or icons
+
+3. Icons – Final Decision (ONE ROW ONLY)
+❌ Problems to remove
+
+“Save” appearing twice
+
+Icons overlapping product name
+
+Icons spread across different areas of the screen
+
+✅ Final icon set (ONE single row, BELOW the card)
+
+Order (left → right):
+
+Skip (X) – manual skip
+
+Swipe / Like (diamond or outline heart) – algorithm signal only
+
+Save (heart or star) – manual save
+
+Reveal (eye) – open product details
+
+Profile – user profile & collections
+
+All icons must be in one horizontal row
+
+No text labels duplicated
+
+No icons on top of the product name
+
+Icons must not reduce card height
+
+4. Swipe Logic (Very Important)
+Swipe Right
+
+Means: “I like this style”
+
+Used ONLY for recommendation algorithm
+
+❌ Must NOT save the product
+
+Swipe Left
+
+Means: “Not interested”
+
+Item goes to Recently Rejected
+
+5. Save Logic (Explicit & Intentional)
+
+Saving happens ONLY when user clicks Save icon or star
+
+Saved items go to a Saved page
+
+This is intentional saving for later buying
+
+Do not auto-save on swipe
+
+6. Recently Rejected (New Feature)
+
+Rejected items are stored temporarily
+
+Retention period: 24–48 hours
+
+After expiry → automatically removed
+
+Accessible from Profile
+
+User can:
+
+View rejected items
+
+Click one → move it to Saved
+
+This is NOT rewind and NOT refresh
+
+7. Refresh Icon (↻)
+
+Refresh icon already exists
+
+Its meaning is:
+
+Get a new feed
+
+Refresh recommendations
+
+It does NOT undo swipes
+
+8. Remove Unnecessary UI Noise
+
+Remove completely:
+
+“Saved” overlay text
+
+“Skipped” overlay text
+
+Duplicate labels
+
+Any swipe-explanation text
+
+Swiping is already intuitive.
+
+9. Remove Top Banner Text
+
+Remove this text completely:
+
+“Showing sample collection · Tap ↻ to retry”
+
+It takes space, breaks immersion, and is unnecessary.
+
+10. Logout Must Actually Work
+
+Fix logout so that it:
+
+Clears user session
+
+Logs the user out correctly
+
+Navigates to login screen
+
+Shows a friendly message such as:
+
+“We’re sad to see you go 💛
+Hope to see you again soon.”
+
+11. User Name Handling (Phone Login)
+
+Phone-number users don’t provide a name initially
+
+After login + emirate selection, ask once:
+
+“What should we call you?”
+
+Save first name
+
+Use first letter in profile icon
+
+Optional, skippable
+
+Constraints (Do Not Break These)
+
+❌ Do NOT change colors
+
+❌ Do NOT redesign UI
+
+❌ Do NOT add new libraries
+
+❌ Do NOT add unnecessary animations
+
+✅ Focus only on layout, spacing, logic, and UX correctness
+
+Goal
+
+Clean, premium swipe experience
+
+Card-first design
+
+Fast discovery, slow intentional saving
+
+Swipe used only for learning preferences
+
+Buying flow stays simple and calm

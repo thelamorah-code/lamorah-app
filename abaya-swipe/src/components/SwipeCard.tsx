@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -11,41 +11,64 @@ import { Abaya } from '../types';
 
 const { width, height } = Dimensions.get('window');
 const CARD_WIDTH = width - 40;
-const CARD_HEIGHT = height * 0.76;
+const CARD_HEIGHT = height * 0.65;
 
 interface SwipeCardProps {
   abaya: Abaya;
   onTap?: () => void;
-  onSave?: () => void;
 }
 
-export const SwipeCard: React.FC<SwipeCardProps> = ({ abaya, onTap, onSave }) => {
+export const SwipeCard: React.FC<SwipeCardProps> = ({ abaya, onTap }) => {
+  const images = abaya.images || [abaya.images?.[0]].filter(Boolean);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+  const handleImageTap = () => {
+    if (images.length > 1) {
+      setCurrentImageIndex((prev) => (prev + 1) % images.length);
+    } else if (onTap) {
+      onTap();
+    }
+  };
+
+  const handleDoubleTap = () => {
+    if (onTap) {
+      onTap();
+    }
+  };
+
   return (
     <View style={styles.card}>
+      {images.length > 1 && (
+        <View style={styles.progressContainer}>
+          {images.map((_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.progressBar,
+                index === currentImageIndex && styles.progressBarActive,
+              ]}
+            />
+          ))}
+        </View>
+      )}
+      
       <TouchableOpacity 
         style={styles.imageContainer}
-        onPress={onTap}
-        activeOpacity={0.95}
+        onPress={handleImageTap}
+        onLongPress={handleDoubleTap}
+        activeOpacity={1}
       >
         <Image
-          source={{ uri: abaya.images[0] }}
+          source={{ uri: images[currentImageIndex] }}
           style={styles.image}
           resizeMode="cover"
         />
       </TouchableOpacity>
+      
       <View style={styles.infoContainer}>
         <Text style={styles.name} numberOfLines={1}>
           {abaya.name}
         </Text>
-        {onSave && (
-          <TouchableOpacity 
-            style={styles.saveButton}
-            onPress={onSave}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.saveIcon}>♡</Text>
-          </TouchableOpacity>
-        )}
       </View>
     </View>
   );
@@ -61,6 +84,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#222',
   },
+  progressContainer: {
+    position: 'absolute',
+    top: 8,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    gap: 4,
+    zIndex: 10,
+  },
+  progressBar: {
+    flex: 1,
+    height: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    borderRadius: 2,
+  },
+  progressBarActive: {
+    backgroundColor: '#FFD700',
+  },
   imageContainer: {
     flex: 1,
   },
@@ -70,33 +111,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#1a1a1a',
   },
   infoContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 16,
     backgroundColor: '#000',
   },
   name: {
-    flex: 1,
     fontSize: 18,
     fontWeight: '300',
     color: '#FFF',
     letterSpacing: 1,
-  },
-  saveButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#1a1a1a',
-    borderWidth: 1,
-    borderColor: '#333',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 12,
-  },
-  saveIcon: {
-    fontSize: 22,
-    color: '#FFD700',
+    textAlign: 'center',
   },
 });

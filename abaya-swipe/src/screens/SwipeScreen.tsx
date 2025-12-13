@@ -18,7 +18,7 @@ import { apiService, ApiUser } from "../services/apiService";
 import { TutorialOverlay } from "../components/TutorialOverlay";
 import { AIRecommendationService } from "../services/aiRecommendationService";
 
-const { height } = Dimensions.get("window");
+const { height, width } = Dimensions.get("window");
 
 interface SwipeScreenProps {
   navigation: any;
@@ -30,7 +30,6 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
   const [showTutorial, setShowTutorial] = useState(false);
   const [loading, setLoading] = useState(true);
   const [useBackend, setUseBackend] = useState(false);
-  const [isOfflineMode, setIsOfflineMode] = useState(false);
   const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
 
   const swiperRef = useRef<any>(null);
@@ -52,7 +51,6 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
 
   const loadCards = useCallback(async () => {
     setLoading(true);
-    setIsOfflineMode(false);
 
     try {
       const isLoggedIn = await apiService.isLoggedIn();
@@ -87,7 +85,6 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
       ...abayaData,
     ]);
     setCards(ordered);
-    setIsOfflineMode(true);
   };
 
   const checkTutorial = async () => {
@@ -101,7 +98,6 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
     await storageService.setHasSeenTutorial(true);
   };
 
-  /** SWIPE RIGHT = LIKE (AI SIGNAL ONLY) */
   const handleSwipeRight = async (index: number) => {
     if (showTutorial) await dismissTutorial();
 
@@ -123,7 +119,6 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
     }
   };
 
-  /** SWIPE LEFT = REJECT (AI SIGNAL + TEMPORARY REJECTED POOL) */
   const handleSwipeLeft = async (index: number) => {
     if (showTutorial) await dismissTutorial();
 
@@ -146,13 +141,23 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
     }
   };
 
-  /** REFRESH = RESHUFFLE FEED (does NOT undo swipes) */
   const handleRefresh = async () => {
     setCardIndex(0);
     await loadCards();
   };
 
-  /** DELIBERATE SAVE = User intentionally saves current abaya (NO swipe) */
+  const handleSkip = () => {
+    if (swiperRef.current) {
+      swiperRef.current.swipeLeft();
+    }
+  };
+
+  const handleLike = () => {
+    if (swiperRef.current) {
+      swiperRef.current.swipeRight();
+    }
+  };
+
   const handleSave = async () => {
     const current = cards[cardIndex];
     if (!current) return;
@@ -185,7 +190,6 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* HEADER */}
       <View style={styles.header}>
         <View>
           <Text style={styles.logo}>THE LAMORAH</Text>
@@ -193,10 +197,10 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         </View>
         <View style={styles.headerRight}>
           <TouchableOpacity 
-            style={styles.refreshButton}
+            style={styles.headerButton}
             onPress={handleRefresh}
           >
-            <Text style={styles.refreshIcon}>↻</Text>
+            <Text style={styles.headerButtonIcon}>↻</Text>
           </TouchableOpacity>
           <ProfileIcon
             name={currentUser?.name}
@@ -206,15 +210,6 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         </View>
       </View>
 
-      {isOfflineMode && (
-        <View style={styles.offlineBanner}>
-          <Text style={styles.offlineText}>
-            Showing sample collection • Tap ↻ to retry
-          </Text>
-        </View>
-      )}
-
-      {/* CARD */}
       <View style={styles.cardContainer}>
         {loading ? (
           <View style={styles.loading}>
@@ -228,8 +223,7 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
             renderCard={(card) => card && (
               <SwipeCard 
                 abaya={card} 
-                onTap={() => navigation.navigate("Detail", { abaya: card })}
-                onSave={handleSave}
+                onTap={handleReveal}
               />
             )}
             onSwiped={(i) => setCardIndex(i + 1)}
@@ -240,9 +234,27 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
             stackSize={1}
             stackSeparation={0}
             overlayLabels={{}}
+            cardVerticalMargin={0}
+            cardHorizontalMargin={20}
             containerStyle={styles.swiper}
+            cardStyle={styles.swiperCard}
           />
         )}
+      </View>
+
+      <View style={styles.actionBar}>
+        <TouchableOpacity style={styles.actionButton} onPress={handleSkip}>
+          <Text style={styles.actionIcon}>✕</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.actionButton} onPress={handleLike}>
+          <Text style={styles.actionIconGold}>◇</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.actionButton} onPress={handleSave}>
+          <Text style={styles.actionIconGold}>♡</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.actionButton} onPress={handleReveal}>
+          <Text style={styles.actionIcon}>👁</Text>
+        </TouchableOpacity>
       </View>
 
       {showTutorial && <TutorialOverlay onDismiss={dismissTutorial} />}
@@ -251,38 +263,42 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000" },
+  container: { 
+    flex: 1, 
+    backgroundColor: "#000" 
+  },
 
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
 
   logo: {
-    fontSize: 22,
+    fontSize: 20,
     color: "#FFD700",
     letterSpacing: 4,
     fontWeight: "300",
   },
 
   tagline: {
-    fontSize: 12,
+    fontSize: 11,
     color: "#999",
-    marginTop: 4,
+    marginTop: 2,
   },
 
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   },
 
-  refreshButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  headerButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: "#111",
     borderWidth: 1,
     borderColor: "#333",
@@ -290,38 +306,56 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  refreshIcon: {
-    fontSize: 20,
+  headerButtonIcon: {
+    fontSize: 18,
     color: "#FFD700",
-  },
-
-  offlineBanner: {
-    marginHorizontal: 20,
-    padding: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "rgba(255,165,0,0.3)",
-    backgroundColor: "rgba(255,165,0,0.15)",
-  },
-
-  offlineText: {
-    color: "#FFA500",
-    fontSize: 12,
-    textAlign: "center",
   },
 
   cardContainer: {
     flex: 1,
-    justifyContent: "center",
   },
 
   swiper: {
-    height: height * 0.84,
+    flex: 1,
+  },
+
+  swiperCard: {
+    height: height * 0.68,
   },
 
   loading: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+  },
+
+  actionBar: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 16,
+    paddingBottom: 24,
+    gap: 24,
+  },
+
+  actionButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#111",
+    borderWidth: 1,
+    borderColor: "#333",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  actionIcon: {
+    fontSize: 22,
+    color: "#FFF",
+  },
+
+  actionIconGold: {
+    fontSize: 24,
+    color: "#FFD700",
   },
 });
