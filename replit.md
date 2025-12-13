@@ -47,6 +47,21 @@ Preferred communication style: Simple, everyday language.
 - **Image Progress Bars**: Multi-image products show gold progress indicators at top of card
 - **Logout Flow**: Confirmation dialog followed by goodbye message before returning to splash
 
+### Cart System & Detail Page Redesign (December 2025)
+- **New Action Bar** on DetailScreen with 4 icons:
+  - 🎧 Chat - Customer care for questions about the abaya
+  - 💬 Ask Friend - Send to friend for opinion (SMS via Twilio)
+  - Add to Cart - Buy items with size selection
+  - 🎁 Gift - Gift to someone
+- **Cart System**:
+  - Add multiple abayas to cart with size selection
+  - Choose standard sizes (XS, S, M, L, XL) or custom measurements
+  - View cart from header (🛒 icon with count badge)
+  - Edit sizes, remove items, checkout together
+  - CartScreen with order summary and total
+- **Customer Care Chat Modal**: Send questions to support team
+- **Cart Badge**: Shows item count in SwipeScreen header
+
 ### New Features
 - 4 abaya categories: Everyday, Occasion, Travel, Couture
 - Category-based browsing via ExploreCollectionsScreen
