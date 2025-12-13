@@ -10,15 +10,14 @@ import {
 } from "react-native";
 import Swiper from "react-native-deck-swiper";
 import { SwipeCard } from "../components/SwipeCard";
-import { ProfileIcon } from "../components/ProfileIcon";
 import { Abaya } from "../types";
 import { abayaData } from "../data/abayaData";
 import { storageService } from "../services/storageService";
-import { apiService, ApiUser } from "../services/apiService";
+import { apiService } from "../services/apiService";
 import { TutorialOverlay } from "../components/TutorialOverlay";
 import { AIRecommendationService } from "../services/aiRecommendationService";
 
-const { height, width } = Dimensions.get("window");
+const { height } = Dimensions.get("window");
 
 interface SwipeScreenProps {
   navigation: any;
@@ -30,24 +29,13 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
   const [showTutorial, setShowTutorial] = useState(false);
   const [loading, setLoading] = useState(true);
   const [useBackend, setUseBackend] = useState(false);
-  const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
 
   const swiperRef = useRef<any>(null);
 
   useEffect(() => {
     loadCards();
     checkTutorial();
-    loadUserData();
   }, []);
-
-  const loadUserData = async () => {
-    try {
-      if (await apiService.isLoggedIn()) {
-        const user = await apiService.getCurrentUser();
-        setCurrentUser(user);
-      }
-    } catch {}
-  };
 
   const loadCards = useCallback(async () => {
     setLoading(true);
@@ -195,19 +183,12 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
           <Text style={styles.logo}>THE LAMORAH</Text>
           <Text style={styles.tagline}>Meet Your Abaya.</Text>
         </View>
-        <View style={styles.headerRight}>
-          <TouchableOpacity 
-            style={styles.headerButton}
-            onPress={handleRefresh}
-          >
-            <Text style={styles.headerButtonIcon}>↻</Text>
-          </TouchableOpacity>
-          <ProfileIcon
-            name={currentUser?.name}
-            size={40}
-            onPress={() => navigation.navigate("ProfileTab")}
-          />
-        </View>
+        <TouchableOpacity 
+          style={styles.headerButton}
+          onPress={handleRefresh}
+        >
+          <Text style={styles.headerButtonIcon}>↻</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.cardContainer}>
@@ -255,6 +236,9 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
         <TouchableOpacity style={styles.actionButton} onPress={handleReveal}>
           <Text style={styles.actionIcon}>👁</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate("ProfileTab")}>
+          <Text style={styles.actionIcon}>👤</Text>
+        </TouchableOpacity>
       </View>
 
       {showTutorial && <TutorialOverlay onDismiss={dismissTutorial} />}
@@ -287,12 +271,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#999",
     marginTop: 2,
-  },
-
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
   },
 
   headerButton: {
@@ -333,15 +311,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 10,
-    paddingBottom: 16,
-    gap: 20,
+    paddingVertical: 8,
+    paddingBottom: 12,
+    gap: 16,
   },
 
   actionButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: "#111",
     borderWidth: 1,
     borderColor: "#333",

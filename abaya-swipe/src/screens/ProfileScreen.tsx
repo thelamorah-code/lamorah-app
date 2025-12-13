@@ -152,8 +152,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             
             // Show goodbye message
             Alert.alert(
-              'Goodbye!',
-              'Thank you for using THE LAMORAH. We hope to see you again soon! ✨',
+              "We're sad to see you go 💛",
+              'Hope to see you again soon.',
               [
                 {
                   text: 'OK',
