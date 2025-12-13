@@ -61,7 +61,7 @@ export const SwipeCard: React.FC<SwipeCardProps> = ({ abaya, onTap }) => {
         <Image
           source={{ uri: images[currentImageIndex] }}
           style={styles.image}
-          resizeMode="cover"
+          resizeMode="contain"
         />
       </TouchableOpacity>
       
