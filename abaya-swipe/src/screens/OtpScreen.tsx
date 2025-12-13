@@ -9,9 +9,14 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Dimensions,
 } from "react-native";
+
 import { apiService } from "../services/apiService";
 import { storageService } from "../services/storageService";
+
+const { width } = Dimensions.get("window");
+const OTP_BOX_SIZE = Math.min(48, (width - 80) / 6 - 8);
 
 interface OtpScreenProps {
   navigation: any;
@@ -41,6 +46,28 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ navigation, route }) => {
   }, [countdown]);
 
   const handleOtpChange = (value: string, index: number) => {
+    // Handle paste - if value is 6 digits, fill all boxes
+    if (value.length === 6 && /^\d{6}$/.test(value)) {
+      const digits = value.split("");
+      setOtp(digits);
+      setErrorMessage("");
+      inputRefs.current[5]?.focus();
+      handleVerify(value);
+      return;
+    }
+
+    // Handle paste of longer string containing 6 digits
+    const digitsOnly = value.replace(/\D/g, "");
+    if (digitsOnly.length >= 6) {
+      const digits = digitsOnly.slice(0, 6).split("");
+      setOtp(digits);
+      setErrorMessage("");
+      inputRefs.current[5]?.focus();
+      handleVerify(digits.join(""));
+      return;
+    }
+
+    // Single digit input
     if (value.length > 1) {
       value = value.charAt(value.length - 1);
     }
@@ -265,18 +292,20 @@ const styles = StyleSheet.create({
   otpContainer: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 10,
+    paddingHorizontal: 16,
     marginBottom: 30,
   },
   otpInput: {
-    width: 48,
-    height: 56,
+    flex: 1,
+    maxWidth: 50,
+    aspectRatio: 0.85,
+    marginHorizontal: 4,
     backgroundColor: "#1a1a1a",
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: "#333",
     color: "#FFF",
-    fontSize: 24,
+    fontSize: 22,
     textAlign: "center",
     fontWeight: "500",
   },
