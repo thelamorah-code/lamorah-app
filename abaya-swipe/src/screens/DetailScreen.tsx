@@ -233,7 +233,7 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
                 key={index}
                 source={{ uri: image }}
                 style={styles.image}
-                resizeMode="cover"
+                resizeMode="contain"
               />
             ))}
           </ScrollView>
