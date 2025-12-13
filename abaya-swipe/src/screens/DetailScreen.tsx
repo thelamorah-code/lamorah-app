@@ -1098,6 +1098,7 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     borderTopWidth: 1,
     borderTopColor: '#1a1a1a',
+    backgroundColor: '#000',
   },
   actionBtn: {
     width: 56,
