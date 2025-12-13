@@ -153,6 +153,84 @@ router.post('/opinion', authenticateToken, async (req: AuthRequest, res: Respons
   }
 });
 
+router.post('/opinion-request', authenticateToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId!;
+    const { friendName, friendPhone, abayaId, message } = req.body;
+
+    if (!friendPhone || !abayaId) {
+      return res.status(400).json({ error: 'Phone number and abaya are required' });
+    }
+
+    const abaya = await prisma.abaya.findUnique({ where: { id: abayaId } });
+    if (!abaya) {
+      return res.status(404).json({ error: 'Abaya not found' });
+    }
+
+    let friendUser = await prisma.user.findUnique({ where: { phone: friendPhone } });
+    
+    if (!friendUser) {
+      friendUser = await prisma.user.create({
+        data: {
+          phone: friendPhone,
+          name: friendName || 'Friend'
+        }
+      });
+    }
+
+    let friend = await prisma.friend.findUnique({
+      where: { userId_friendId: { userId, friendId: friendUser.id } }
+    });
+
+    if (!friend) {
+      friend = await prisma.friend.create({
+        data: {
+          userId,
+          friendId: friendUser.id,
+          phone: friendPhone,
+          name: friendName || friendUser.name,
+          isUser: false
+        }
+      });
+    }
+
+    const opinionRequest = await prisma.opinionRequest.create({
+      data: {
+        requesterId: userId,
+        friendId: friendUser.id,
+        abayaId,
+        message
+      }
+    });
+
+    await prisma.behaviorEvent.create({
+      data: {
+        userId,
+        abayaId,
+        eventType: 'opinion_request',
+        metadata: { friendId: friendUser.id, opinionRequestId: opinionRequest.id, friendPhone }
+      }
+    });
+
+    const baseUrl = process.env.APP_URL || 'https://thelamorah.com';
+    const smsLink = `${baseUrl}/opinion/${opinionRequest.token}`;
+
+    res.json({
+      success: true,
+      opinionRequest: {
+        id: opinionRequest.id,
+        token: opinionRequest.token,
+        responseLink: smsLink
+      },
+      smsLink,
+      message: `Opinion request saved! SMS link: ${smsLink}`
+    });
+  } catch (error) {
+    console.error('Request opinion error:', error);
+    res.status(500).json({ error: 'Failed to request opinion' });
+  }
+});
+
 router.get('/opinions/received', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId!;

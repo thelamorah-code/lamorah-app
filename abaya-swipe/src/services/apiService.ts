@@ -209,6 +209,16 @@ export const apiService = {
     await AsyncStorage.removeItem("authToken");
   },
 
+  async requestOpinion(params: {
+    abayaId: string;
+    friendName: string;
+    friendPhone: string;
+    message?: string;
+  }): Promise<{ success: boolean; opinionRequest: any; smsLink: string }> {
+    const response = await api.post("/friends/opinion-request", params);
+    return response.data;
+  },
+
   getAxiosInstance() {
     return api;
   },
