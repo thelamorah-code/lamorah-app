@@ -193,6 +193,29 @@ router.post('/sizing/:token', async (req: Request, res: Response) => {
       data: { orderStatus: 'ready_for_processing' }
     });
 
+    // Notify sender that measurements have been submitted
+    const senderPhone = giftOrder.order.user.phone;
+    if (senderPhone) {
+      const baseUrl = process.env.APP_URL || 'https://thelamorah.com';
+      const paymentUrl = `${baseUrl}/gift/pay/${giftOrder.orderId}`;
+      
+      const senderMessage = `Great news! ${giftOrder.recipientName} has submitted their measurements for your THE LAMORAH gift.\n\nComplete your purchase now: ${paymentUrl}`;
+      
+      const smsSent = await sendSMS(senderPhone, senderMessage);
+      
+      if (smsSent) {
+        await prisma.giftOrder.update({
+          where: { id: giftOrder.id },
+          data: { buyerNotified: true }
+        });
+        console.log(`[GIFT] Buyer notified successfully for order ${giftOrder.id}`);
+      } else {
+        console.error(`[GIFT] Failed to send SMS notification to buyer for order ${giftOrder.id}, phone: ${senderPhone}`);
+      }
+    } else {
+      console.warn(`[GIFT] No phone number available for sender of order ${giftOrder.id}, cannot send notification`);
+    }
+
     res.json({ 
       success: true,
       message: 'Measurements submitted successfully'
