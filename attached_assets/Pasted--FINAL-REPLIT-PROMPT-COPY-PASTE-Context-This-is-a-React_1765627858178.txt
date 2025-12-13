@@ -1,0 +1,148 @@
+✅ FINAL REPLIT PROMPT (COPY–PASTE)
+
+Context
+This is a React Native (Expo) swipe-based app called The Lamorah.
+The overall design, colors, and structure are correct.
+Do NOT redesign the app.
+Only change logic, spacing, and behavior where explicitly requested below.
+
+1️⃣ Swipe Logic (VERY IMPORTANT – DO NOT MISINTERPRET)
+
+Swipe Right
+
+Means: User likes this style
+
+Purpose: AI learning only
+
+Used to personalize future feeds
+
+❌ MUST NOT automatically save the item
+
+Swipe Left
+
+Means: User rejected this design
+
+Purpose: AI learning only
+
+❌ MUST NOT permanently delete the item
+
+2️⃣ Rejected Abayas – Temporary Storage (NEW REQUIREMENT)
+
+When a user swipes left, the abaya must be stored in a temporary “Rejected” pool
+
+This pool should:
+
+Keep rejected abayas for 24–48 hours only
+
+Automatically expire old rejected items
+
+Always remain small and uncluttered
+
+Create logic so:
+
+Users can view rejected abayas
+
+Users can move a rejected abaya to Saved
+
+After expiration, rejected items are removed automatically
+
+❗ Rejected abayas are NOT accessed via rewind.
+
+3️⃣ Save Action (INTENTIONAL ONLY)
+
+Saving an abaya must be a deliberate user action
+
+Saving should happen ONLY via:
+
+Tapping the image
+
+Or tapping a Save icon/button
+
+Saved abayas go to a Saved (Wishlist) page
+
+Saved ≠ Liked
+
+Saved indicates purchase intent, not algorithm learning
+
+4️⃣ Rewind / Refresh Icon (↻)
+
+The existing ↻ icon must:
+
+Refresh the feed
+
+Fetch a new or reshuffled feed
+
+❌ NOT undo swipes
+
+❌ NOT bring back rejected items
+
+Rejected items live only in the Rejected section.
+
+5️⃣ UI & Layout Fixes (NO DESIGN CHANGES)
+
+The swipe card must:
+
+Occupy ~84% of the screen height
+
+NOT show stacked overlapping cards
+
+Swipe should transition directly to the next full card
+
+No icons, text, or overlays may cover:
+
+Product name
+
+Image
+
+Action labels
+
+Remove duplicate wording:
+
+Do NOT show “Saved” or “Skipped” text overlays after swipes
+
+Users already understand swipe behavior
+
+6️⃣ Icons & Actions Clarification
+
+Icons should have one clear meaning only
+
+No duplicated actions (e.g., Save appearing in multiple places with different meanings)
+
+Swiping ≠ Saving
+
+7️⃣ File Scope
+
+Focus changes only in:
+
+SwipeScreen.tsx
+
+SwipeCard.tsx
+
+storageService.ts
+
+Any related service needed for:
+
+Temporary rejected storage
+
+Saved items separation
+
+❌ Do not touch navigation, theme, colors, or unrelated screens.
+
+8️⃣ Output Requirement
+
+Clearly explain:
+
+What files you changed
+
+Why each change was made
+
+Keep logic clean, minimal, and scalable for AI training later
+
+🧠 FINAL NOTE (DO NOT IGNORE)
+
+This app is not Tinder for clothes.
+It is a luxury, AI-assisted decision experience.
+
+Speed is for swiping.
+Intent is for saving.
+Calm is for buying.

@@ -8,6 +8,14 @@ const USER_SETTINGS_KEY = '@user_settings';
 const USER_INTERACTIONS_KEY = '@user_interactions';
 const INTERACTION_STATS_KEY = '@interaction_stats';
 const DETAIL_VIEW_START_KEY = '@detail_view_start';
+const REJECTED_ABAYAS_KEY = '@rejected_abayas';
+
+const REJECTED_EXPIRY_HOURS = 48;
+
+interface RejectedAbaya {
+  abaya: Abaya;
+  rejectedAt: number;
+}
 
 export const storageService = {
   async getLikedAbayas(): Promise<Abaya[]> {
@@ -334,6 +342,77 @@ export const storageService = {
     }
   },
 
+  async getRejectedAbayas(): Promise<Abaya[]> {
+    try {
+      const data = await AsyncStorage.getItem(REJECTED_ABAYAS_KEY);
+      if (!data) return [];
+      
+      const rejectedList: RejectedAbaya[] = JSON.parse(data);
+      const now = Date.now();
+      const expiryMs = REJECTED_EXPIRY_HOURS * 60 * 60 * 1000;
+      
+      const validRejected = rejectedList.filter(item => (now - item.rejectedAt) < expiryMs);
+      
+      if (validRejected.length !== rejectedList.length) {
+        await AsyncStorage.setItem(REJECTED_ABAYAS_KEY, JSON.stringify(validRejected));
+      }
+      
+      return validRejected.map(item => item.abaya);
+    } catch (error) {
+      console.error('Error getting rejected abayas:', error);
+      return [];
+    }
+  },
+
+  async addRejectedAbaya(abaya: Abaya): Promise<void> {
+    try {
+      const data = await AsyncStorage.getItem(REJECTED_ABAYAS_KEY);
+      let rejectedList: RejectedAbaya[] = data ? JSON.parse(data) : [];
+      
+      const now = Date.now();
+      const expiryMs = REJECTED_EXPIRY_HOURS * 60 * 60 * 1000;
+      rejectedList = rejectedList.filter(item => (now - item.rejectedAt) < expiryMs);
+      
+      const exists = rejectedList.find(item => item.abaya.id === abaya.id);
+      if (!exists) {
+        rejectedList.push({ abaya, rejectedAt: now });
+        await AsyncStorage.setItem(REJECTED_ABAYAS_KEY, JSON.stringify(rejectedList));
+      }
+    } catch (error) {
+      console.error('Error adding rejected abaya:', error);
+    }
+  },
+
+  async removeRejectedAbaya(abayaId: string): Promise<void> {
+    try {
+      const data = await AsyncStorage.getItem(REJECTED_ABAYAS_KEY);
+      if (!data) return;
+      
+      let rejectedList: RejectedAbaya[] = JSON.parse(data);
+      rejectedList = rejectedList.filter(item => item.abaya.id !== abayaId);
+      await AsyncStorage.setItem(REJECTED_ABAYAS_KEY, JSON.stringify(rejectedList));
+    } catch (error) {
+      console.error('Error removing rejected abaya:', error);
+    }
+  },
+
+  async moveRejectedToSaved(abayaId: string): Promise<void> {
+    try {
+      const rejected = await this.getRejectedAbayas();
+      const abaya = rejected.find(a => a.id === abayaId);
+      if (abaya) {
+        await this.saveLikedAbaya(abaya);
+        await this.removeRejectedAbaya(abayaId);
+      }
+    } catch (error) {
+      console.error('Error moving rejected to saved:', error);
+    }
+  },
+
+  async clearExpiredRejected(): Promise<void> {
+    await this.getRejectedAbayas();
+  },
+
   async clearAllData(): Promise<void> {
     try {
       await AsyncStorage.multiRemove([
@@ -344,6 +423,7 @@ export const storageService = {
         USER_INTERACTIONS_KEY,
         INTERACTION_STATS_KEY,
         DETAIL_VIEW_START_KEY,
+        REJECTED_ABAYAS_KEY,
       ]);
     } catch (error) {
       console.error('Error clearing data:', error);

@@ -18,26 +18,35 @@ import { apiService } from '../services/apiService';
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2;
 
+type TabType = 'saved' | 'rejected';
+
 interface LikedScreenProps {
   navigation: any;
 }
 
 export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
   const [savedAbayas, setSavedAbayas] = useState<Abaya[]>([]);
+  const [rejectedAbayas, setRejectedAbayas] = useState<Abaya[]>([]);
+  const [activeTab, setActiveTab] = useState<TabType>('saved');
   const [loading, setLoading] = useState(true);
   const [useBackend, setUseBackend] = useState(false);
   const [isOfflineMode, setIsOfflineMode] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      loadSavedAbayas();
+      loadAbayas();
     }, [])
   );
 
-  const loadSavedAbayas = async () => {
+  const loadAbayas = async () => {
     setLoading(true);
     setIsOfflineMode(false);
     try {
+      const [rejected] = await Promise.all([
+        storageService.getRejectedAbayas(),
+      ]);
+      setRejectedAbayas(rejected);
+
       const isLoggedIn = await apiService.isLoggedIn();
       if (isLoggedIn) {
         setUseBackend(true);
@@ -63,6 +72,8 @@ export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
       console.log('Using local storage due to API error:', error);
       const liked = await storageService.getLikedAbayas();
       setSavedAbayas(liked);
+      const rejected = await storageService.getRejectedAbayas();
+      setRejectedAbayas(rejected);
       setIsOfflineMode(true);
     }
     setLoading(false);
@@ -77,10 +88,27 @@ export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
         console.log('Backend unsave failed:', error);
       }
     }
-    loadSavedAbayas();
+    loadAbayas();
   };
 
-  const renderItem = ({ item }: { item: Abaya }) => (
+  const handleRemoveRejected = async (abayaId: string) => {
+    await storageService.removeRejectedAbaya(abayaId);
+    loadAbayas();
+  };
+
+  const handleMoveToSaved = async (abayaId: string) => {
+    await storageService.moveRejectedToSaved(abayaId);
+    if (useBackend) {
+      try {
+        await apiService.saveAbaya(abayaId);
+      } catch (error) {
+        console.log('Backend save failed:', error);
+      }
+    }
+    loadAbayas();
+  };
+
+  const renderSavedItem = ({ item }: { item: Abaya }) => (
     <TouchableOpacity
       style={styles.card}
       onPress={() => navigation.navigate('Detail', { abaya: item })}
@@ -107,11 +135,66 @@ export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
     </TouchableOpacity>
   );
 
+  const renderRejectedItem = ({ item }: { item: Abaya }) => (
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => navigation.navigate('Detail', { abaya: item })}
+      activeOpacity={0.8}
+    >
+      <Image
+        source={{ uri: item.images[0] }}
+        style={styles.cardImage}
+        resizeMode="cover"
+      />
+      <View style={styles.cardOverlay} />
+      <TouchableOpacity
+        style={styles.saveToWishlistButton}
+        onPress={() => handleMoveToSaved(item.id)}
+      >
+        <Text style={styles.saveToWishlistIcon}>♡</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.removeButton}
+        onPress={() => handleRemoveRejected(item.id)}
+      >
+        <Text style={styles.removeIcon}>✕</Text>
+      </TouchableOpacity>
+      <View style={styles.cardContent}>
+        <Text style={styles.cardName} numberOfLines={1}>
+          {item.name}
+        </Text>
+        <Text style={styles.cardCategory}>{item.category}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const currentData = activeTab === 'saved' ? savedAbayas : rejectedAbayas;
+  const renderItem = activeTab === 'saved' ? renderSavedItem : renderRejectedItem;
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.logo}>THE LAMORAH</Text>
-        <Text style={styles.title}>Saved Abayas</Text>
+        <Text style={styles.title}>My Collection</Text>
+      </View>
+
+      <View style={styles.tabContainer}>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'saved' && styles.activeTab]}
+          onPress={() => setActiveTab('saved')}
+        >
+          <Text style={[styles.tabText, activeTab === 'saved' && styles.activeTabText]}>
+            Saved ({savedAbayas.length})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'rejected' && styles.activeTab]}
+          onPress={() => setActiveTab('rejected')}
+        >
+          <Text style={[styles.tabText, activeTab === 'rejected' && styles.activeTabText]}>
+            Rejected ({rejectedAbayas.length})
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {isOfflineMode && (
@@ -123,19 +206,24 @@ export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#FFD700" />
-          <Text style={styles.loadingText}>Loading saved abayas...</Text>
+          <Text style={styles.loadingText}>Loading...</Text>
         </View>
-      ) : savedAbayas.length === 0 ? (
+      ) : currentData.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyIcon}>♡</Text>
-          <Text style={styles.emptyText}>No saved abayas yet</Text>
+          <Text style={styles.emptyIcon}>{activeTab === 'saved' ? '♡' : '↩'}</Text>
+          <Text style={styles.emptyText}>
+            {activeTab === 'saved' ? 'No saved abayas yet' : 'No rejected abayas'}
+          </Text>
           <Text style={styles.emptySubtext}>
-            Start swiping to discover your perfect abaya
+            {activeTab === 'saved' 
+              ? 'Tap the heart icon on cards to save your favorites'
+              : 'Rejected abayas appear here for 48 hours'
+            }
           </Text>
         </View>
       ) : (
         <FlatList
-          data={savedAbayas}
+          data={currentData}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           numColumns={2}
@@ -156,8 +244,6 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     paddingVertical: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1a1a1a',
   },
   logo: {
     fontSize: 14,
@@ -171,6 +257,29 @@ const styles = StyleSheet.create({
     fontWeight: '300',
     color: '#FFF',
     letterSpacing: 1,
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#1a1a1a',
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  activeTab: {
+    borderBottomWidth: 2,
+    borderBottomColor: '#FFD700',
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '300',
+    color: '#666',
+    letterSpacing: 1,
+  },
+  activeTabText: {
+    color: '#FFD700',
   },
   loadingContainer: {
     flex: 1,
@@ -224,6 +333,21 @@ const styles = StyleSheet.create({
   removeIcon: {
     fontSize: 14,
     color: '#FFF',
+  },
+  saveToWishlistButton: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 215, 0, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  saveToWishlistIcon: {
+    fontSize: 14,
+    color: '#000',
   },
   cardContent: {
     position: 'absolute',
