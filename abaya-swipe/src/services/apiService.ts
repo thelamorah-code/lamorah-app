@@ -48,6 +48,28 @@ interface AuthResponse {
   token: string;
 }
 
+export interface ApiAbaya {
+  id: string;
+  name: string;
+  brand: string;
+  price: number;
+  category: string;
+  description: string;
+  material: string;
+  fabric?: string;
+  style?: string;
+  colors?: string[];
+  images: { id: string; url: string; order: number }[];
+  isActive: boolean;
+}
+
+export interface ApiUser {
+  id: string;
+  email: string | null;
+  name: string | null;
+  emirate: string | null;
+}
+
 export const apiService = {
   async login(params: LoginParams): Promise<AuthResponse> {
     const response = await api.post("/auth/login", params);
@@ -55,6 +77,80 @@ export const apiService = {
       await AsyncStorage.setItem("authToken", response.data.token);
     }
     return response.data;
+  },
+
+  async isLoggedIn(): Promise<boolean> {
+    const token = await AsyncStorage.getItem("authToken");
+    return !!token;
+  },
+
+  async getCurrentUser(): Promise<ApiUser | null> {
+    try {
+      const response = await api.get("/auth/me");
+      return response.data;
+    } catch {
+      return null;
+    }
+  },
+
+  async getPersonalizedFeed(params?: { category?: string; limit?: number }): Promise<ApiAbaya[]> {
+    try {
+      const token = await AsyncStorage.getItem("authToken");
+      const endpoint = token ? "/abayas/personalized" : "/abayas";
+      const response = await api.get(endpoint, { params });
+      return response.data;
+    } catch (error) {
+      console.error("Failed to fetch abayas:", error);
+      return [];
+    }
+  },
+
+  async swipeAbaya(abayaId: string, direction: "left" | "right"): Promise<void> {
+    try {
+      await api.post(`/abayas/${abayaId}/swipe`, { direction });
+    } catch (error) {
+      console.error("Failed to record swipe:", error);
+    }
+  },
+
+  async saveAbaya(abayaId: string): Promise<void> {
+    try {
+      await api.post(`/abayas/${abayaId}/save`);
+    } catch (error) {
+      console.error("Failed to save abaya:", error);
+    }
+  },
+
+  async unsaveAbaya(abayaId: string): Promise<void> {
+    try {
+      await api.delete(`/abayas/${abayaId}/save`);
+    } catch (error) {
+      console.error("Failed to unsave abaya:", error);
+    }
+  },
+
+  async revealAbaya(abayaId: string): Promise<void> {
+    try {
+      await api.post(`/abayas/${abayaId}/reveal`);
+    } catch (error) {
+      console.error("Failed to record reveal:", error);
+    }
+  },
+
+  transformApiAbayaToLocal(apiAbaya: ApiAbaya): any {
+    return {
+      id: apiAbaya.id,
+      name: apiAbaya.name,
+      brand: apiAbaya.brand,
+      price: apiAbaya.price,
+      category: apiAbaya.category,
+      description: apiAbaya.description,
+      fabric: apiAbaya.fabric || apiAbaya.material || "",
+      style: apiAbaya.style || "",
+      color: apiAbaya.colors?.[0] || "Black",
+      images: apiAbaya.images.map((img) => img.url),
+      tags: [],
+    };
   },
 
   async register(params: RegisterParams): Promise<AuthResponse> {
