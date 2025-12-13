@@ -7,8 +7,9 @@ import {
   SafeAreaView,
   ScrollView,
   Switch,
-  Alert,
   ActivityIndicator,
+  Modal,
+  Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { storageService } from '../services/storageService';
@@ -59,6 +60,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   const [isOfflineMode, setIsOfflineMode] = useState(false);
   const [aiInsights, setAIInsights] = useState<AIInsights | null>(null);
   const [interactionStats, setInteractionStats] = useState<InteractionStats | null>(null);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [showGoodbye, setShowGoodbye] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -138,39 +141,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      'Log Out',
-      'Are you sure you want to log out? Your saved abayas will be cleared.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log Out',
-          style: 'destructive',
-          onPress: async () => {
-            await storageService.logout();
-            await apiService.logout();
-            
-            // Show goodbye message
-            Alert.alert(
-              "We're sad to see you go 💛",
-              'Hope to see you again soon.',
-              [
-                {
-                  text: 'OK',
-                  onPress: () => {
-                    navigation.reset({
-                      index: 0,
-                      routes: [{ name: 'Splash' }],
-                    });
-                  },
-                },
-              ],
-              { cancelable: false }
-            );
-          },
-        },
-      ]
-    );
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = async () => {
+    setShowLogoutConfirm(false);
+    await storageService.logout();
+    await apiService.logout();
+    setShowGoodbye(true);
+  };
+
+  const handleGoodbyeDismiss = () => {
+    setShowGoodbye(false);
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Splash' }],
+    });
   };
 
   const getTopCategory = (): string => {
@@ -345,6 +331,55 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
         </View>
       </ScrollView>
       )}
+
+      <Modal
+        visible={showLogoutConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowLogoutConfirm(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Log Out</Text>
+            <Text style={styles.modalText}>Are you sure you want to log out? Your saved abayas will be cleared.</Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.modalButtonCancel}
+                onPress={() => setShowLogoutConfirm(false)}
+              >
+                <Text style={styles.modalButtonCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.modalButtonLogout}
+                onPress={confirmLogout}
+              >
+                <Text style={styles.modalButtonLogoutText}>Log Out</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showGoodbye}
+        transparent
+        animationType="fade"
+        onRequestClose={handleGoodbyeDismiss}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.goodbyeEmoji}>💛</Text>
+            <Text style={styles.modalTitle}>We're sad to see you go</Text>
+            <Text style={styles.modalText}>Hope to see you again soon.</Text>
+            <TouchableOpacity 
+              style={styles.modalButtonOk}
+              onPress={handleGoodbyeDismiss}
+            >
+              <Text style={styles.modalButtonOkText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -576,5 +611,82 @@ const styles = StyleSheet.create({
     fontWeight: '300',
     marginTop: 12,
     letterSpacing: 1,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContent: {
+    backgroundColor: '#111',
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    maxWidth: 340,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#333',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '300',
+    color: '#FFF',
+    marginBottom: 12,
+    letterSpacing: 1,
+  },
+  modalText: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    width: '100%',
+  },
+  modalButtonCancel: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#333',
+    alignItems: 'center',
+  },
+  modalButtonCancelText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '300',
+  },
+  modalButtonLogout: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 8,
+    backgroundColor: '#FF6B6B',
+    alignItems: 'center',
+  },
+  modalButtonLogoutText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '400',
+  },
+  goodbyeEmoji: {
+    fontSize: 48,
+    marginBottom: 16,
+  },
+  modalButtonOk: {
+    paddingVertical: 14,
+    paddingHorizontal: 48,
+    borderRadius: 8,
+    backgroundColor: '#FFD700',
+    alignItems: 'center',
+  },
+  modalButtonOkText: {
+    color: '#000',
+    fontSize: 16,
+    fontWeight: '500',
   },
 });
