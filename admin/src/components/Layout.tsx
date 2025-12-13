@@ -31,6 +31,11 @@ export default function Layout({ children }: LayoutProps) {
             </NavLink>
           </li>
           <li>
+            <NavLink to="/categories" className={({ isActive }) => isActive ? 'active' : ''}>
+              Categories
+            </NavLink>
+          </li>
+          <li>
             <NavLink to="/orders" className={({ isActive }) => isActive ? 'active' : ''}>
               Orders
             </NavLink>

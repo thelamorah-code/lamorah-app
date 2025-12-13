@@ -506,4 +506,75 @@ router.get("/shipping-fees", async (req, res) => {
   }
 });
 
+// ================== CATEGORIES ==================
+
+router.get("/categories", async (req, res) => {
+  try {
+    let categories = await prisma.category.findMany({
+      orderBy: { order: "asc" },
+    });
+
+    // Seed default categories if none exist
+    if (categories.length === 0) {
+      const defaults = [
+        { slug: "everyday", name: "Everyday", order: 0 },
+        { slug: "occasion", name: "Occasion", order: 1 },
+        { slug: "travel", name: "Travel", order: 2 },
+        { slug: "couture", name: "Couture", order: 3 },
+      ];
+      await prisma.category.createMany({ data: defaults });
+      categories = await prisma.category.findMany({
+        orderBy: { order: "asc" },
+      });
+    }
+
+    res.json(categories);
+  } catch (error) {
+    console.error("Admin get categories error:", error);
+    res.status(500).json({ error: "Failed to get categories" });
+  }
+});
+
+router.patch("/categories/:id", upload.single("heroImage"), async (req: any, res) => {
+  try {
+    const { id } = req.params;
+    const { name, description, isActive } = req.body;
+
+    const updateData: any = {};
+    if (name) updateData.name = name;
+    if (description !== undefined) updateData.description = description;
+    if (isActive !== undefined) updateData.isActive = isActive === "true";
+    
+    if (req.file) {
+      updateData.heroImage = `/uploads/${req.file.filename}`;
+    }
+
+    const category = await prisma.category.update({
+      where: { id },
+      data: updateData,
+    });
+
+    res.json(category);
+  } catch (error) {
+    console.error("Admin update category error:", error);
+    res.status(500).json({ error: "Failed to update category" });
+  }
+});
+
+router.delete("/categories/:id/image", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    await prisma.category.update({
+      where: { id },
+      data: { heroImage: null },
+    });
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Admin delete category image error:", error);
+    res.status(500).json({ error: "Failed to delete category image" });
+  }
+});
+
 export default router;

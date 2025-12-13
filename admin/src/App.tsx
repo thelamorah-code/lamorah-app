@@ -9,6 +9,7 @@ import Reviews from './pages/Reviews';
 import Reports from './pages/Reports';
 import Users from './pages/Users';
 import ShippingFees from './pages/ShippingFees';
+import Categories from './pages/Categories';
 import Layout from './components/Layout';
 import './App.css';
 
@@ -43,6 +44,7 @@ function App() {
                     <Route path="/reports" element={<Reports />} />
                     <Route path="/users" element={<Users />} />
                     <Route path="/shipping" element={<ShippingFees />} />
+                    <Route path="/categories" element={<Categories />} />
                   </Routes>
                 </Layout>
               </ProtectedRoute>

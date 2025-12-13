@@ -112,6 +112,20 @@ model AbayaImage {
   @@map("abaya_images")
 }
 
+model Category {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  description String?
+  heroImage   String?
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("categories")
+}
+
 model ShippingFee {
   id        String   @id @default(uuid())
   abayaId   String?
