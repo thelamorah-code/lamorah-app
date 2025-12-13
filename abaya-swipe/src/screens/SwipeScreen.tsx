@@ -272,8 +272,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingTop: 4,
+    paddingBottom: 6,
   },
 
   logo: {
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   },
 
   swiperCard: {
-    height: height * 0.68,
+    height: height * 0.76,
   },
 
   loading: {
@@ -333,15 +333,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 16,
-    paddingBottom: 24,
-    gap: 24,
+    paddingVertical: 10,
+    paddingBottom: 16,
+    gap: 20,
   },
 
   actionButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: "#111",
     borderWidth: 1,
     borderColor: "#333",

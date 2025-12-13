@@ -149,10 +149,24 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
           onPress: async () => {
             await storageService.logout();
             await apiService.logout();
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'Splash' }],
-            });
+            
+            // Show goodbye message
+            Alert.alert(
+              'Goodbye!',
+              'Thank you for using THE LAMORAH. We hope to see you again soon! ✨',
+              [
+                {
+                  text: 'OK',
+                  onPress: () => {
+                    navigation.reset({
+                      index: 0,
+                      routes: [{ name: 'Splash' }],
+                    });
+                  },
+                },
+              ],
+              { cancelable: false }
+            );
           },
         },
       ]
