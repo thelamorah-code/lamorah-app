@@ -39,6 +39,7 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
   const [showGiftModal, setShowGiftModal] = useState(false);
   const [showSizeModal, setShowSizeModal] = useState(false);
   const [showOpinionModal, setShowOpinionModal] = useState(false);
+  const [showFitGuideModal, setShowFitGuideModal] = useState(false);
   const [giftStep, setGiftStep] = useState<GiftStep>('form');
   const [opinionStep, setOpinionStep] = useState<OpinionStep>('form');
   const [giftLoading, setGiftLoading] = useState(false);
@@ -275,6 +276,15 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
             >
               <Text style={styles.customSizeLinkText}>
                 Need a custom size? →
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.fitGuideLink}
+              onPress={() => setShowFitGuideModal(true)}
+            >
+              <Text style={styles.fitGuideLinkText}>
+                Your Fit, Explained →
               </Text>
             </TouchableOpacity>
           </View>
@@ -688,6 +698,132 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={showFitGuideModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowFitGuideModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.fitGuideModalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Your Fit, Explained</Text>
+              <TouchableOpacity onPress={() => setShowFitGuideModal(false)}>
+                <Text style={styles.modalClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView 
+              style={styles.fitGuideScroll}
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={styles.fitGuideIntro}>
+                Finding your perfect abaya fit is simple. Here's how we measure to ensure elegance and comfort.
+              </Text>
+
+              <View style={styles.measurementItem}>
+                <View style={styles.measurementNumber}>
+                  <Text style={styles.measurementNumberText}>1</Text>
+                </View>
+                <View style={styles.measurementContent}>
+                  <Text style={styles.measurementTitle}>Total Length</Text>
+                  <Text style={styles.measurementDesc}>
+                    Measure from the top of your shoulder down to where you want the abaya to fall (usually at the ankle or just above the floor).
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.measurementItem}>
+                <View style={styles.measurementNumber}>
+                  <Text style={styles.measurementNumberText}>2</Text>
+                </View>
+                <View style={styles.measurementContent}>
+                  <Text style={styles.measurementTitle}>Shoulder Width</Text>
+                  <Text style={styles.measurementDesc}>
+                    Measure across your back from one shoulder point to the other, where the sleeve seam would sit.
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.measurementItem}>
+                <View style={styles.measurementNumber}>
+                  <Text style={styles.measurementNumberText}>3</Text>
+                </View>
+                <View style={styles.measurementContent}>
+                  <Text style={styles.measurementTitle}>Sleeve Length</Text>
+                  <Text style={styles.measurementDesc}>
+                    From your shoulder point, measure down your arm to where you want the sleeve to end (typically at the wrist or slightly past).
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.measurementItem}>
+                <View style={styles.measurementNumber}>
+                  <Text style={styles.measurementNumberText}>4</Text>
+                </View>
+                <View style={styles.measurementContent}>
+                  <Text style={styles.measurementTitle}>Chest/Bust</Text>
+                  <Text style={styles.measurementDesc}>
+                    Wrap the measuring tape around the fullest part of your chest, keeping it level across your back.
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.fitGuideTip}>
+                <Text style={styles.fitGuideTipIcon}>💡</Text>
+                <Text style={styles.fitGuideTipText}>
+                  For the most accurate measurements, have someone help you or measure a well-fitting abaya you already own.
+                </Text>
+              </View>
+
+              <View style={styles.sizeChartSection}>
+                <Text style={styles.sizeChartTitle}>Standard Size Guide</Text>
+                <View style={styles.sizeChartRow}>
+                  <Text style={styles.sizeChartHeader}>Size</Text>
+                  <Text style={styles.sizeChartHeader}>Length</Text>
+                  <Text style={styles.sizeChartHeader}>Chest</Text>
+                </View>
+                <View style={styles.sizeChartRow}>
+                  <Text style={styles.sizeChartCell}>XS</Text>
+                  <Text style={styles.sizeChartCell}>135 cm</Text>
+                  <Text style={styles.sizeChartCell}>96 cm</Text>
+                </View>
+                <View style={styles.sizeChartRow}>
+                  <Text style={styles.sizeChartCell}>S</Text>
+                  <Text style={styles.sizeChartCell}>140 cm</Text>
+                  <Text style={styles.sizeChartCell}>100 cm</Text>
+                </View>
+                <View style={styles.sizeChartRow}>
+                  <Text style={styles.sizeChartCell}>M</Text>
+                  <Text style={styles.sizeChartCell}>145 cm</Text>
+                  <Text style={styles.sizeChartCell}>106 cm</Text>
+                </View>
+                <View style={styles.sizeChartRow}>
+                  <Text style={styles.sizeChartCell}>L</Text>
+                  <Text style={styles.sizeChartCell}>150 cm</Text>
+                  <Text style={styles.sizeChartCell}>112 cm</Text>
+                </View>
+                <View style={styles.sizeChartRow}>
+                  <Text style={styles.sizeChartCell}>XL</Text>
+                  <Text style={styles.sizeChartCell}>155 cm</Text>
+                  <Text style={styles.sizeChartCell}>118 cm</Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={styles.fitGuideButton}
+                onPress={() => {
+                  setShowFitGuideModal(false);
+                  setShowSizeModal(true);
+                }}
+              >
+                <Text style={styles.fitGuideButtonText}>Request Custom Size</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -834,6 +970,124 @@ const styles = StyleSheet.create({
     color: '#FFD700',
     fontSize: 14,
     fontWeight: '300',
+  },
+  fitGuideLink: {
+    marginTop: 12,
+  },
+  fitGuideLinkText: {
+    color: '#999',
+    fontSize: 14,
+    fontWeight: '300',
+  },
+  fitGuideModalContent: {
+    backgroundColor: '#111',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingBottom: 40,
+    maxHeight: '85%',
+  },
+  fitGuideScroll: {
+    marginTop: 8,
+  },
+  fitGuideIntro: {
+    color: '#999',
+    fontSize: 15,
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  measurementItem: {
+    flexDirection: 'row',
+    marginBottom: 20,
+  },
+  measurementNumber: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFD700',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+    marginTop: 2,
+  },
+  measurementNumberText: {
+    color: '#000',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  measurementContent: {
+    flex: 1,
+  },
+  measurementTitle: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '400',
+    marginBottom: 6,
+  },
+  measurementDesc: {
+    color: '#999',
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  fitGuideTip: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 8,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 215, 0, 0.2)',
+  },
+  fitGuideTipIcon: {
+    fontSize: 20,
+    marginRight: 12,
+  },
+  fitGuideTipText: {
+    flex: 1,
+    color: '#FFD700',
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  sizeChartSection: {
+    marginBottom: 24,
+  },
+  sizeChartTitle: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '400',
+    marginBottom: 16,
+  },
+  sizeChartRow: {
+    flexDirection: 'row',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#222',
+  },
+  sizeChartHeader: {
+    flex: 1,
+    color: '#666',
+    fontSize: 12,
+    fontWeight: '500',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  sizeChartCell: {
+    flex: 1,
+    color: '#FFF',
+    fontSize: 14,
+  },
+  fitGuideButton: {
+    backgroundColor: '#FFD700',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  fitGuideButtonText: {
+    color: '#000',
+    fontSize: 16,
+    fontWeight: '600',
   },
   actionsContainer: {
     flexDirection: 'row',
