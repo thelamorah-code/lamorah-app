@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import prisma from '../utils/prisma';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
+import { sendWhatsAppMessage } from '../services/twilioService';
 
 const router = Router();
 
@@ -215,6 +216,15 @@ router.post('/opinion-request', authenticateToken, async (req: AuthRequest, res:
     const baseUrl = process.env.APP_URL || 'https://thelamorah.com';
     const smsLink = `${baseUrl}/opinion/${opinionRequest.token}`;
 
+    const requester = await prisma.user.findUnique({ where: { id: userId } });
+    const requesterName = requester?.name || 'Someone';
+    
+    const whatsappMessage = message 
+      ? `Hi ${friendName || 'there'}! ${requesterName} would like your opinion on an abaya from THE LAMORAH.\n\nTheir message: "${message}"\n\nTap here to share your thoughts: ${smsLink}`
+      : `Hi ${friendName || 'there'}! ${requesterName} would like your opinion on an abaya from THE LAMORAH.\n\nTap here to share your thoughts: ${smsLink}`;
+
+    const messageSent = await sendWhatsAppMessage(friendPhone, whatsappMessage);
+
     res.json({
       success: true,
       opinionRequest: {
@@ -223,7 +233,10 @@ router.post('/opinion-request', authenticateToken, async (req: AuthRequest, res:
         responseLink: smsLink
       },
       smsLink,
-      message: `Opinion request saved! SMS link: ${smsLink}`
+      messageSent,
+      message: messageSent 
+        ? `Opinion request sent to ${friendName || friendPhone} via WhatsApp!`
+        : `Opinion request saved! WhatsApp delivery pending.`
     });
   } catch (error) {
     console.error('Request opinion error:', error);
