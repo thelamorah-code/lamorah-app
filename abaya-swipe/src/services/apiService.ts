@@ -1,8 +1,9 @@
 import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const BACKEND_URL =
-  "https://dbe3b840-8dc0-47e5-9296-51ff3bb81591-00-35yjk0dqipuoz.spock.replit.dev:3000/api";
+const BACKEND_BASE =
+  "https://dbe3b840-8dc0-47e5-9296-51ff3bb81591-00-35yjk0dqipuoz.spock.replit.dev:3000";
+const BACKEND_URL = `${BACKEND_BASE}/api`;
 
 const api = axios.create({
   baseURL: BACKEND_URL,
@@ -148,7 +149,13 @@ export const apiService = {
       fabric: apiAbaya.fabric || apiAbaya.material || "",
       style: apiAbaya.style || "",
       color: apiAbaya.colors?.[0] || "Black",
-      images: apiAbaya.images.map((img) => img.url),
+      images: apiAbaya.images.map((img) => {
+        // Convert relative URLs to full URLs
+        if (img.url.startsWith("/")) {
+          return `${BACKEND_BASE}${img.url}`;
+        }
+        return img.url;
+      }),
       tags: [],
     };
   },
