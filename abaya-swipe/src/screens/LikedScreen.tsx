@@ -174,8 +174,17 @@ export const LikedScreen: React.FC<LikedScreenProps> = ({ navigation }) => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.logo}>THE LAMORAH</Text>
-        <Text style={styles.title}>My Collection</Text>
+        <TouchableOpacity 
+          style={styles.backButton}
+          onPress={() => navigation.navigate("SwipeTab")}
+        >
+          <Text style={styles.backIcon}>←</Text>
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={styles.logo}>THE LAMORAH</Text>
+          <Text style={styles.title}>My Collection</Text>
+        </View>
+        <View style={styles.headerSpacer} />
       </View>
 
       <View style={styles.tabContainer}>
@@ -242,8 +251,31 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
   },
   header: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingVertical: 20,
+    paddingHorizontal: 20,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#111',
+    borderWidth: 1,
+    borderColor: '#333',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backIcon: {
+    fontSize: 22,
+    color: '#FFD700',
+  },
+  headerCenter: {
+    alignItems: 'center',
+  },
+  headerSpacer: {
+    width: 40,
   },
   logo: {
     fontSize: 14,

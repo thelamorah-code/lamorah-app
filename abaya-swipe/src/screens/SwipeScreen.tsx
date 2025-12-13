@@ -159,17 +159,7 @@ export const SwipeScreen: React.FC<SwipeScreenProps> = ({ navigation }) => {
   };
 
   const handleSave = async () => {
-    const current = cards[cardIndex];
-    if (!current) return;
-
-    await storageService.saveLikedAbaya(current);
-    await storageService.trackInteraction(current, "save");
-
-    if (useBackend) {
-      try {
-        await apiService.saveAbaya(current.id);
-      } catch {}
-    }
+    navigation.navigate("SavedTab");
   };
 
   const handleReveal = async () => {
