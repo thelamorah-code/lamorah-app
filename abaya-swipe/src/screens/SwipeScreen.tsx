@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   },
 
   swiperCard: {
-    height: height * 0.76,
+    height: height * 0.82,
   },
 
   loading: {

@@ -11,7 +11,7 @@ import { Abaya } from '../types';
 
 const { width, height } = Dimensions.get('window');
 const CARD_WIDTH = width - 40;
-const CARD_HEIGHT = height * 0.76;
+const CARD_HEIGHT = height * 0.82;
 
 interface SwipeCardProps {
   abaya: Abaya;

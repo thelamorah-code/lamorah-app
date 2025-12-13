@@ -29,20 +29,10 @@ const MainTabs = () => {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: '#000',
-          borderTopWidth: 1,
-          borderTopColor: '#1a1a1a',
-          height: 85,
-          paddingBottom: 25,
-          paddingTop: 10,
+          display: 'none',
         },
         tabBarActiveTintColor: '#FFD700',
         tabBarInactiveTintColor: '#666',
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '400',
-          letterSpacing: 1,
-        },
       }}
     >
       <Tab.Screen
