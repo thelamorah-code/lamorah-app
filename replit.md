@@ -219,14 +219,28 @@ npx expo start --web --port 5000
 
 The app runs on port 5000 for web preview.
 
+## SMS Notifications (Twilio Integration)
+
+The app uses Twilio SMS for notifications:
+
+### Gift Flow SMS
+1. **Recipient Notification**: When a gift order is created, the recipient receives an SMS with a link to submit their measurements
+2. **Sender Notification**: When the recipient submits measurements, the sender (buyer) receives an SMS with a link to complete payment
+
+### Opinion Request SMS
+Friends receive an SMS with a link to view the abaya and provide their opinion.
+
 ## Future Integration Notes
 
 ### Stripe Payment Integration (TODO)
-The gift flow currently creates orders with `pending` payment status. To implement payment-first flow:
+The gift flow currently creates orders with `pending` payment status and sends the sender a payment link. To complete the payment flow:
 1. Set up Stripe integration via Replit's connector or add STRIPE_SECRET_KEY as a secret
-2. Create checkout session endpoint in `server/src/routes/checkout.ts`
-3. Update `DetailScreen.tsx` gift flow to:
-   - Launch Stripe checkout before creating gift order
-   - Pass `stripeSessionId` and `stripePaymentId` to `createGiftOrder`
-   - Only show success screen after payment confirmation
+2. Create `/gifts/pay/:orderId` endpoint that:
+   - Validates the order exists and belongs to user
+   - Creates Stripe checkout session
+   - Returns checkout URL or embeds Stripe Elements
+3. Add webhook handler for `checkout.session.completed` to update:
+   - `order.paymentStatus` to 'paid'
+   - `order.stripeSessionId` and `order.stripePaymentId`
+   - `order.orderStatus` to 'processing'
 4. Backend already supports `stripeSessionId` and `stripePaymentId` fields in gift route
