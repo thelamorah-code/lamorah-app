@@ -43,6 +43,9 @@ Preferred communication style: Simple, everyday language.
 - **Refresh Icon (↻)**: Reshuffles feed (does NOT undo swipes)
 - **Rejected Pool**: Temporary 48-hour storage, viewable in Saved tab, can move to Saved
 - **Clean Cards**: No overlay labels/badges, card fills 76% of screen height
+- **Action Bar**: Single row of 4 icons below card (Skip ✕, Like ◇, Save ♡, Reveal 👁)
+- **Image Progress Bars**: Multi-image products show gold progress indicators at top of card
+- **Logout Flow**: Confirmation dialog followed by goodbye message before returning to splash
 
 ### New Features
 - 4 abaya categories: Everyday, Occasion, Travel, Couture
