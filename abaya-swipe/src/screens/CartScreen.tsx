@@ -131,23 +131,34 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
 
   const handleCheckout = async () => {
     if (cartItems.length === 0) {
-      Alert.alert('Empty Cart', 'Add some abayas to your cart first.');
+      if (Platform.OS === 'web') {
+        window.alert('Add some abayas to your cart first.');
+      } else {
+        Alert.alert('Empty Cart', 'Add some abayas to your cart first.');
+      }
       return;
     }
 
     const isLoggedIn = await apiService.isLoggedIn();
     if (!isLoggedIn) {
-      Alert.alert(
-        'Login Required',
-        'Please log in to complete your purchase.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Log In',
-            onPress: () => navigation.navigate('Login'),
-          },
-        ]
-      );
+      if (Platform.OS === 'web') {
+        const shouldLogin = window.confirm('Please log in to complete your purchase. Click OK to log in.');
+        if (shouldLogin) {
+          navigation.navigate('Login');
+        }
+      } else {
+        Alert.alert(
+          'Login Required',
+          'Please log in to complete your purchase.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Log In',
+              onPress: () => navigation.navigate('Login'),
+            },
+          ]
+        );
+      }
       return;
     }
 
