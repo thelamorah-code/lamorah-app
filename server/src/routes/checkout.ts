@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import prisma from '../utils/prisma';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { ziinaService } from '../services/ziinaService';
+import { emailService } from '../services/emailService';
 
 const router = Router();
 
@@ -9,10 +10,25 @@ const FRONTEND_URL = process.env.REPLIT_DEV_DOMAIN
   ? `https://${process.env.REPLIT_DEV_DOMAIN}`
   : 'http://localhost:5000';
 
+interface AddressInput {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  city: string;
+  emirate: string;
+  country: string;
+  postalCode?: string;
+}
+
 router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId!;
-    const { test = false } = req.body;
+    const { test = false, shippingAddress, billingAddress } = req.body as {
+      test?: boolean;
+      shippingAddress?: AddressInput;
+      billingAddress?: AddressInput;
+    };
 
     const cart = await prisma.cart.findUnique({
       where: { userId },
@@ -36,6 +52,25 @@ router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: 
       return res.status(400).json({ error: 'Minimum order amount is AED 2' });
     }
 
+    let shippingAddressId: string | undefined;
+
+    if (shippingAddress) {
+      const savedAddress = await prisma.shippingAddress.create({
+        data: {
+          userId,
+          name: shippingAddress.name,
+          phone: shippingAddress.phone,
+          address: shippingAddress.address,
+          city: shippingAddress.city,
+          emirate: shippingAddress.emirate,
+          country: shippingAddress.country,
+          postalCode: shippingAddress.postalCode || '',
+          isDefault: false,
+        }
+      });
+      shippingAddressId = savedAddress.id;
+    }
+
     const order = await prisma.order.create({
       data: {
         userId,
@@ -44,6 +79,9 @@ router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: 
         total: subtotal,
         orderStatus: 'pending',
         paymentStatus: 'pending',
+        shippingAddressId,
+        customerEmail: shippingAddress?.email,
+        billingAddress: billingAddress ? JSON.stringify(billingAddress) : undefined,
         items: {
           create: cart.items.map(item => ({
             abayaId: item.abayaId,
@@ -96,7 +134,20 @@ router.get('/verify-payment/:orderId', authenticateToken, async (req: AuthReques
     const { orderId } = req.params;
 
     const order = await prisma.order.findFirst({
-      where: { id: orderId, userId }
+      where: { id: orderId, userId },
+      include: {
+        items: {
+          include: {
+            abaya: {
+              include: {
+                images: true
+              }
+            }
+          }
+        },
+        shippingAddress: true,
+        user: true
+      }
     });
 
     if (!order) {
@@ -123,6 +174,50 @@ router.get('/verify-payment/:orderId', authenticateToken, async (req: AuthReques
           cart: { userId } 
         }
       });
+
+      const customerEmail = order.customerEmail || order.user?.email;
+      if (customerEmail && order.shippingAddress) {
+        let billingAddr = undefined;
+        if (order.billingAddress) {
+          try {
+            billingAddr = JSON.parse(order.billingAddress as string);
+          } catch (e) {
+            console.error('Failed to parse billing address:', e);
+          }
+        }
+
+        await emailService.sendOrderConfirmation({
+          orderId: order.id,
+          customerEmail,
+          customerName: order.shippingAddress.name,
+          items: order.items.map(item => ({
+            abaya: {
+              name: item.abaya.name,
+              price: item.abaya.price,
+              images: item.abaya.images?.map(img => ({ url: img.url }))
+            },
+            quantity: item.quantity,
+            price: item.price,
+            selectedColor: item.selectedColor || undefined,
+            isCustom: item.isCustom,
+            customSize: item.customSize || undefined
+          })),
+          subtotal: order.subtotal,
+          shippingFee: order.shippingFee,
+          total: order.total,
+          shippingAddress: {
+            name: order.shippingAddress.name,
+            phone: order.shippingAddress.phone,
+            address: order.shippingAddress.address,
+            city: order.shippingAddress.city,
+            emirate: order.shippingAddress.emirate || undefined,
+            country: order.shippingAddress.country,
+            postalCode: order.shippingAddress.postalCode || undefined
+          },
+          billingAddress: billingAddr,
+          orderDate: order.createdAt
+        });
+      }
 
       return res.json({
         success: true,
@@ -175,7 +270,8 @@ router.get('/order/:orderId', authenticateToken, async (req: AuthRequest, res: R
               }
             }
           }
-        }
+        },
+        shippingAddress: true
       }
     });
 

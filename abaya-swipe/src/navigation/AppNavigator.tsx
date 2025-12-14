@@ -19,6 +19,7 @@ import { ExploreCollectionsScreen } from '../screens/ExploreCollectionsScreen';
 import { CategorySwipeScreen } from '../screens/CategorySwipeScreen';
 import { OpinionResponseScreen } from '../screens/OpinionResponseScreen';
 import { CartScreen } from '../screens/CartScreen';
+import { CheckoutScreen } from '../screens/CheckoutScreen';
 import { PaymentSuccessScreen } from '../screens/PaymentSuccessScreen';
 import { PaymentCancelScreen } from '../screens/PaymentCancelScreen';
 
@@ -183,6 +184,13 @@ export const AppNavigator = () => {
           options={{
             presentation: 'modal',
             animation: 'slide_from_bottom',
+          }}
+        />
+        <Stack.Screen
+          name="Checkout"
+          component={CheckoutScreen}
+          options={{
+            presentation: 'card',
           }}
         />
         <Stack.Screen

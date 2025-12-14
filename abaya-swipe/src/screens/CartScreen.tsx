@@ -130,17 +130,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
       return;
     }
 
-    Alert.alert(
-      'Proceed to Checkout',
-      `You have ${cartItems.length} item${cartItems.length > 1 ? 's' : ''} in your cart.\n\nTotal: AED ${getTotal().toLocaleString()}`,
-      [
-        { text: 'Continue Shopping', style: 'cancel' },
-        {
-          text: 'Pay Now',
-          onPress: initiatePayment,
-        },
-      ]
-    );
+    navigation.navigate('Checkout');
   };
 
   const initiatePayment = async () => {

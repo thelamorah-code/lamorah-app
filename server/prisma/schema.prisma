@@ -209,6 +209,8 @@ model Order {
   stripeSessionId       String?
   stripePaymentId       String?
   ziinaPaymentIntentId  String?
+  customerEmail         String?
+  billingAddress        String?
   notes                 String?
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt

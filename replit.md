@@ -62,23 +62,30 @@ Preferred communication style: Simple, everyday language.
 - **Customer Care Chat Modal**: Send questions to support team
 - **Cart Badge**: Shows item count in SwipeScreen header
 
-### Ziina Payment Integration (December 2025)
-- **Payment Flow**:
-  - CartScreen checkout button creates order and Ziina payment intent
-  - User is redirected to Ziina's hosted payment page
-  - After payment, user is redirected back to app with status in URL
-  - PaymentSuccessScreen verifies payment and clears cart
-  - PaymentCancelScreen allows user to return to cart
+### Checkout Flow with Address & Order Confirmation (December 2025)
+- **Checkout Flow**:
+  - CartScreen checkout button navigates to CheckoutScreen
+  - CheckoutScreen collects shipping and billing addresses
+  - Address form includes: Name, Email, Phone, Address, City, Emirate (dropdown), Postal Code
+  - "Same as billing" checkbox to copy shipping address
+  - Pay button creates order with addresses and redirects to Ziina payment
+  - After payment, order confirmation email is sent via SendGrid
+- **Order Confirmation Email**:
+  - Beautiful HTML email with THE LAMORAH branding (black/gold)
+  - Includes: Order number, date, items with images, totals, addresses
+  - Sent via SendGrid after successful payment verification
 - **Backend Endpoints**:
-  - `POST /api/checkout/create-payment` - Creates order and Ziina payment intent
-  - `GET /api/checkout/verify-payment/:orderId` - Verifies payment status
+  - `POST /api/checkout/create-payment` - Creates order with addresses and Ziina payment intent
+  - `GET /api/checkout/verify-payment/:orderId` - Verifies payment and sends confirmation email
   - `GET /api/checkout/order/:orderId` - Gets order details
 - **Key Files**:
+  - `abaya-swipe/src/screens/CheckoutScreen.tsx` - Address form screen
+  - `server/src/services/emailService.ts` - SendGrid email service
+  - `server/src/routes/checkout.ts` - Checkout API endpoints
+- **Environment**: SENDGRID_API_KEY and ZIINA_API_KEY secrets required
   - `server/src/services/ziinaService.ts` - Ziina API integration
-  - `server/src/routes/checkout.ts` - Checkout endpoints
   - `abaya-swipe/src/screens/PaymentSuccessScreen.tsx` - Success page
   - `abaya-swipe/src/screens/PaymentCancelScreen.tsx` - Cancel page
-- **Environment**: ZIINA_API_KEY secret required
 
 ### New Features
 - 4 abaya categories: Everyday, Occasion, Travel, Couture

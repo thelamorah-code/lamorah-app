@@ -234,7 +234,29 @@ export const apiService = {
     return api;
   },
 
-  async createCheckoutPayment(params?: { test?: boolean }): Promise<{
+  async createCheckoutPayment(params?: { 
+    test?: boolean;
+    shippingAddress?: {
+      name: string;
+      phone: string;
+      email: string;
+      address: string;
+      city: string;
+      emirate: string;
+      country: string;
+      postalCode?: string;
+    };
+    billingAddress?: {
+      name: string;
+      phone: string;
+      email: string;
+      address: string;
+      city: string;
+      emirate: string;
+      country: string;
+      postalCode?: string;
+    };
+  }): Promise<{
     orderId: string;
     paymentIntentId: string;
     redirectUrl: string;
