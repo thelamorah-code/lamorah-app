@@ -31,6 +31,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedSize, setSelectedSize] = useState<SizeOption>('M');
+  const [removingItemId, setRemovingItemId] = useState<string | null>(null);
   const [customSize, setCustomSize] = useState({
     height: '',
     sleeveLength: '',
@@ -55,22 +56,42 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
     }
   };
 
+  const performRemoval = async (itemId: string) => {
+    setRemovingItemId(itemId);
+    try {
+      await storageService.removeFromCart(itemId);
+      const updatedCart = cartItems.filter(item => item.id !== itemId);
+      setCartItems(updatedCart);
+    } catch (error) {
+      console.error('Error removing item:', error);
+      Alert.alert('Error', 'Failed to remove item. Please try again.');
+    } finally {
+      setRemovingItemId(null);
+    }
+  };
+
   const handleRemoveItem = (item: CartItem) => {
-    Alert.alert(
-      'Remove Item',
-      `Remove ${item.abaya.name} from your cart?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            await storageService.removeFromCart(item.id);
-            loadCart();
+    if (removingItemId) return;
+    
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(`Remove ${item.abaya.name} from your cart?`);
+      if (confirmed) {
+        performRemoval(item.id);
+      }
+    } else {
+      Alert.alert(
+        'Remove Item',
+        `Remove ${item.abaya.name} from your cart?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Remove',
+            style: 'destructive',
+            onPress: () => performRemoval(item.id),
           },
-        },
-      ]
-    );
+        ]
+      );
+    }
   };
 
   const handleEditSize = (item: CartItem) => {
@@ -241,10 +262,15 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
                   </View>
                 </View>
                 <TouchableOpacity
-                  style={styles.removeBtn}
+                  style={[styles.removeBtn, removingItemId === item.id && styles.removeBtnDisabled]}
                   onPress={() => handleRemoveItem(item)}
+                  disabled={removingItemId === item.id}
                 >
-                  <Text style={styles.removeBtnText}>✕</Text>
+                  {removingItemId === item.id ? (
+                    <ActivityIndicator size="small" color="#666" />
+                  ) : (
+                    <Text style={styles.removeBtnText}>✕</Text>
+                  )}
                 </TouchableOpacity>
               </View>
             ))}
@@ -544,6 +570,13 @@ const styles = StyleSheet.create({
   removeBtn: {
     padding: 8,
     alignSelf: 'flex-start',
+    minWidth: 34,
+    minHeight: 34,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  removeBtnDisabled: {
+    opacity: 0.5,
   },
   removeBtnText: {
     fontSize: 18,
