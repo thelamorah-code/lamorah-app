@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Pressable,
   SafeAreaView,
   ScrollView,
   Image,
@@ -130,6 +131,9 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
 
   const handleCheckout = async () => {
+    console.log('Checkout button pressed');
+    console.log('Cart items count:', cartItems.length);
+    
     if (cartItems.length === 0) {
       if (Platform.OS === 'web') {
         window.alert('Add some abayas to your cart first.');
@@ -139,30 +143,38 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
       return;
     }
 
-    const isLoggedIn = await apiService.isLoggedIn();
-    if (!isLoggedIn) {
-      if (Platform.OS === 'web') {
-        const shouldLogin = window.confirm('Please log in to complete your purchase. Click OK to log in.');
-        if (shouldLogin) {
-          navigation.navigate('Login');
+    try {
+      const isLoggedIn = await apiService.isLoggedIn();
+      console.log('Is logged in:', isLoggedIn);
+      
+      if (!isLoggedIn) {
+        if (Platform.OS === 'web') {
+          const shouldLogin = window.confirm('Please log in to complete your purchase. Click OK to log in.');
+          if (shouldLogin) {
+            navigation.navigate('Login');
+          }
+        } else {
+          Alert.alert(
+            'Login Required',
+            'Please log in to complete your purchase.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Log In',
+                onPress: () => navigation.navigate('Login'),
+              },
+            ]
+          );
         }
-      } else {
-        Alert.alert(
-          'Login Required',
-          'Please log in to complete your purchase.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Log In',
-              onPress: () => navigation.navigate('Login'),
-            },
-          ]
-        );
+        return;
       }
-      return;
-    }
 
-    navigation.navigate('Checkout');
+      console.log('Navigating to Checkout');
+      navigation.navigate('Checkout');
+    } catch (error) {
+      console.error('Checkout error:', error);
+      navigation.navigate('Checkout');
+    }
   };
 
   const initiatePayment = async () => {
@@ -304,8 +316,12 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
           </ScrollView>
 
           <View style={styles.checkoutContainer}>
-            <TouchableOpacity 
-              style={[styles.checkoutButton, checkoutLoading && styles.checkoutButtonDisabled]} 
+            <Pressable 
+              style={({ pressed }) => [
+                styles.checkoutButton, 
+                checkoutLoading && styles.checkoutButtonDisabled,
+                pressed && { opacity: 0.8 }
+              ]} 
               onPress={handleCheckout}
               disabled={checkoutLoading}
             >
@@ -314,7 +330,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
               ) : (
                 <Text style={styles.checkoutButtonText}>Checkout</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </>
       )}
