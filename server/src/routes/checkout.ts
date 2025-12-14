@@ -5,8 +5,8 @@ import { ziinaService } from '../services/ziinaService';
 
 const router = Router();
 
-const BASE_URL = process.env.REPL_SLUG 
-  ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+const FRONTEND_URL = process.env.REPLIT_DEV_DOMAIN
+  ? `https://${process.env.REPLIT_DEV_DOMAIN}`
   : 'http://localhost:5000';
 
 router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: Response) => {
@@ -64,8 +64,8 @@ router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: 
     const paymentIntent = await ziinaService.createPaymentIntent({
       amount: amountInFils,
       currencyCode: 'AED',
-      successUrl: `${BASE_URL}/payment-success?order_id=${order.id}&payment_id={PAYMENT_INTENT_ID}`,
-      cancelUrl: `${BASE_URL}/payment-cancel?order_id=${order.id}`,
+      successUrl: `${FRONTEND_URL}/?payment_status=success&order_id=${order.id}&payment_id={PAYMENT_INTENT_ID}`,
+      cancelUrl: `${FRONTEND_URL}/?payment_status=cancelled&order_id=${order.id}`,
       message,
       test
     });

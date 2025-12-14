@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Text, ActivityIndicator, View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useState, useEffect, useRef } from 'react';
+import { Text, ActivityIndicator, View, Platform } from 'react-native';
+import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { storageService } from '../services/storageService';
@@ -75,10 +75,40 @@ const MainTabs = () => {
 export const AppNavigator = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
+  const [paymentRedirect, setPaymentRedirect] = useState<{ status: string; orderId: string } | null>(null);
+  const navigationRef = useRef<NavigationContainerRef<any>>(null);
 
   useEffect(() => {
     checkOnboardingStatus();
+    checkPaymentRedirect();
   }, []);
+
+  const checkPaymentRedirect = () => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const paymentStatus = params.get('payment_status');
+      const orderId = params.get('order_id');
+      
+      if (paymentStatus && orderId) {
+        setPaymentRedirect({ status: paymentStatus, orderId });
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!isLoading && hasCompletedOnboarding && paymentRedirect && navigationRef.current) {
+      const timer = setTimeout(() => {
+        if (paymentRedirect.status === 'success') {
+          navigationRef.current?.navigate('PaymentSuccess', { orderId: paymentRedirect.orderId });
+        } else if (paymentRedirect.status === 'cancelled') {
+          navigationRef.current?.navigate('PaymentCancel', { orderId: paymentRedirect.orderId });
+        }
+        setPaymentRedirect(null);
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoading, hasCompletedOnboarding, paymentRedirect]);
 
   const checkOnboardingStatus = async () => {
     try {
@@ -100,7 +130,7 @@ export const AppNavigator = () => {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
         id="RootStack"
         screenOptions={{

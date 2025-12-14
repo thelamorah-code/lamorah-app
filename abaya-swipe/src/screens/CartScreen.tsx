@@ -149,6 +149,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
       const result = await apiService.createCheckoutPayment({ test: true });
       
       if (result.redirectUrl) {
+        await storageService.setPendingOrderId(result.orderId);
+        
         if (Platform.OS === 'web') {
           window.location.href = result.redirectUrl;
         } else {

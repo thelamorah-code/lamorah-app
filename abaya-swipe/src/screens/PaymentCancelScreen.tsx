@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   SafeAreaView,
   TouchableOpacity,
 } from 'react-native';
+import { storageService } from '../services/storageService';
 
 interface PaymentCancelScreenProps {
   navigation: any;
@@ -17,6 +18,10 @@ export const PaymentCancelScreen: React.FC<PaymentCancelScreenProps> = ({
   route,
 }) => {
   const orderId = route.params?.orderId;
+
+  useEffect(() => {
+    storageService.clearPendingOrderId();
+  }, []);
 
   const handleReturnToCart = () => {
     navigation.navigate('Cart');

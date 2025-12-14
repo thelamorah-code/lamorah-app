@@ -30,7 +30,12 @@ export const PaymentSuccessScreen: React.FC<PaymentSuccessScreenProps> = ({
 
   const verifyPayment = async () => {
     try {
-      const orderIdParam = route.params?.orderId;
+      let orderIdParam = route.params?.orderId;
+      
+      if (!orderIdParam) {
+        orderIdParam = await storageService.getPendingOrderId();
+      }
+      
       if (!orderIdParam) {
         setError('Order information not found');
         setVerifying(false);
@@ -45,15 +50,19 @@ export const PaymentSuccessScreen: React.FC<PaymentSuccessScreenProps> = ({
       if (response.data.success) {
         setSuccess(true);
         await storageService.clearCart();
+        await storageService.clearPendingOrderId();
       } else if (response.data.status === 'failed') {
         setError(response.data.error || 'Payment failed');
+        await storageService.clearPendingOrderId();
       } else {
         setSuccess(true);
         await storageService.clearCart();
+        await storageService.clearPendingOrderId();
       }
     } catch (err: any) {
       console.error('Verification error:', err);
       setError(err.response?.data?.error || 'Failed to verify payment');
+      await storageService.clearPendingOrderId();
     } finally {
       setVerifying(false);
     }

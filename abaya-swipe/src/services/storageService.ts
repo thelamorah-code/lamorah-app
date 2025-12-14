@@ -512,5 +512,30 @@ export const storageService = {
       console.error('Error checking cart status:', error);
       return false;
     }
+  },
+
+  async setPendingOrderId(orderId: string): Promise<void> {
+    try {
+      await AsyncStorage.setItem('@pending_order_id', orderId);
+    } catch (error) {
+      console.error('Error setting pending order ID:', error);
+    }
+  },
+
+  async getPendingOrderId(): Promise<string | null> {
+    try {
+      return await AsyncStorage.getItem('@pending_order_id');
+    } catch (error) {
+      console.error('Error getting pending order ID:', error);
+      return null;
+    }
+  },
+
+  async clearPendingOrderId(): Promise<void> {
+    try {
+      await AsyncStorage.removeItem('@pending_order_id');
+    } catch (error) {
+      console.error('Error clearing pending order ID:', error);
+    }
   }
 };
