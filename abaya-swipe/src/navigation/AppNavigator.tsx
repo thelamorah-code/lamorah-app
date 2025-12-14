@@ -19,6 +19,8 @@ import { ExploreCollectionsScreen } from '../screens/ExploreCollectionsScreen';
 import { CategorySwipeScreen } from '../screens/CategorySwipeScreen';
 import { OpinionResponseScreen } from '../screens/OpinionResponseScreen';
 import { CartScreen } from '../screens/CartScreen';
+import { PaymentSuccessScreen } from '../screens/PaymentSuccessScreen';
+import { PaymentCancelScreen } from '../screens/PaymentCancelScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -151,6 +153,21 @@ export const AppNavigator = () => {
           options={{
             presentation: 'modal',
             animation: 'slide_from_bottom',
+          }}
+        />
+        <Stack.Screen
+          name="PaymentSuccess"
+          component={PaymentSuccessScreen}
+          options={{
+            presentation: 'card',
+            gestureEnabled: false,
+          }}
+        />
+        <Stack.Screen
+          name="PaymentCancel"
+          component={PaymentCancelScreen}
+          options={{
+            presentation: 'card',
           }}
         />
       </Stack.Navigator>

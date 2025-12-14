@@ -11,10 +11,13 @@ import {
   ActivityIndicator,
   TextInput,
   Modal,
+  Linking,
+  Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { CartItem, CartItemSize } from '../types';
 import { storageService } from '../services/storageService';
+import { apiService } from '../services/apiService';
 
 type SizeOption = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'custom';
 
@@ -103,9 +106,27 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
     loadCart();
   };
 
-  const handleCheckout = () => {
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+
+  const handleCheckout = async () => {
     if (cartItems.length === 0) {
       Alert.alert('Empty Cart', 'Add some abayas to your cart first.');
+      return;
+    }
+
+    const isLoggedIn = await apiService.isLoggedIn();
+    if (!isLoggedIn) {
+      Alert.alert(
+        'Login Required',
+        'Please log in to complete your purchase.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Log In',
+            onPress: () => navigation.navigate('Login'),
+          },
+        ]
+      );
       return;
     }
 
@@ -115,17 +136,39 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
       [
         { text: 'Continue Shopping', style: 'cancel' },
         {
-          text: 'Checkout',
-          onPress: () => {
-            Alert.alert(
-              'Coming Soon',
-              'Payment checkout will be available soon. Our team will contact you to complete your order.',
-              [{ text: 'OK' }]
-            );
-          },
+          text: 'Pay Now',
+          onPress: initiatePayment,
         },
       ]
     );
+  };
+
+  const initiatePayment = async () => {
+    setCheckoutLoading(true);
+    try {
+      const result = await apiService.createCheckoutPayment({ test: true });
+      
+      if (result.redirectUrl) {
+        if (Platform.OS === 'web') {
+          window.location.href = result.redirectUrl;
+        } else {
+          const canOpen = await Linking.canOpenURL(result.redirectUrl);
+          if (canOpen) {
+            await Linking.openURL(result.redirectUrl);
+          } else {
+            Alert.alert('Error', 'Unable to open payment page. Please try again.');
+          }
+        }
+      } else {
+        Alert.alert('Error', 'Payment link not available. Please try again.');
+      }
+    } catch (error: any) {
+      console.error('Checkout error:', error);
+      const message = error.response?.data?.error || 'Failed to initiate checkout. Please try again.';
+      Alert.alert('Checkout Error', message);
+    } finally {
+      setCheckoutLoading(false);
+    }
   };
 
   const getTotal = () => {
@@ -232,8 +275,16 @@ export const CartScreen: React.FC<CartScreenProps> = ({ navigation }) => {
           </ScrollView>
 
           <View style={styles.checkoutContainer}>
-            <TouchableOpacity style={styles.checkoutButton} onPress={handleCheckout}>
-              <Text style={styles.checkoutButtonText}>Checkout</Text>
+            <TouchableOpacity 
+              style={[styles.checkoutButton, checkoutLoading && styles.checkoutButtonDisabled]} 
+              onPress={handleCheckout}
+              disabled={checkoutLoading}
+            >
+              {checkoutLoading ? (
+                <ActivityIndicator size="small" color="#000" />
+              ) : (
+                <Text style={styles.checkoutButtonText}>Checkout</Text>
+              )}
             </TouchableOpacity>
           </View>
         </>
@@ -557,6 +608,11 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
+    minHeight: 52,
+    justifyContent: 'center',
+  },
+  checkoutButtonDisabled: {
+    opacity: 0.7,
   },
   checkoutButtonText: {
     fontSize: 16,

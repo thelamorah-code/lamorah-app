@@ -198,24 +198,25 @@ model ShippingAddress {
 }
 
 model Order {
-  id                String           @id @default(uuid())
-  userId            String
-  shippingAddressId String?
-  subtotal          Float
-  shippingFee       Float
-  total             Float
-  paymentStatus     String           @default("pending")
-  orderStatus       String           @default("pending")
-  stripeSessionId   String?
-  stripePaymentId   String?
-  notes             String?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  isGift            Boolean          @default(false)
-  giftDetails       GiftOrder?
-  items             OrderItem[]
-  shippingAddress   ShippingAddress? @relation(fields: [shippingAddressId], references: [id])
-  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                    String           @id @default(uuid())
+  userId                String
+  shippingAddressId     String?
+  subtotal              Float
+  shippingFee           Float            @default(0)
+  total                 Float
+  paymentStatus         String           @default("pending")
+  orderStatus           String           @default("pending")
+  stripeSessionId       String?
+  stripePaymentId       String?
+  ziinaPaymentIntentId  String?
+  notes                 String?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  isGift                Boolean          @default(false)
+  giftDetails           GiftOrder?
+  items                 OrderItem[]
+  shippingAddress       ShippingAddress? @relation(fields: [shippingAddressId], references: [id])
+  user                  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("orders")
 }

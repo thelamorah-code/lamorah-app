@@ -233,6 +233,28 @@ export const apiService = {
   getAxiosInstance() {
     return api;
   },
+
+  async createCheckoutPayment(params?: { test?: boolean }): Promise<{
+    orderId: string;
+    paymentIntentId: string;
+    redirectUrl: string;
+    amount: number;
+    status: string;
+  }> {
+    const response = await api.post('/checkout/create-payment', params || {});
+    return response.data;
+  },
+
+  async verifyPayment(orderId: string): Promise<{
+    success: boolean;
+    status: string;
+    orderId?: string;
+    message?: string;
+    error?: string;
+  }> {
+    const response = await api.get(`/checkout/verify-payment/${orderId}`);
+    return response.data;
+  },
 };
 
 export default api;
