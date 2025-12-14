@@ -41,6 +41,8 @@ export const ziinaService = {
       throw new Error('ZIINA_API_KEY is not configured');
     }
 
+    const truncatedMessage = params.message ? params.message.substring(0, 60) : undefined;
+
     const response = await axios.post(
       `${ZIINA_API_URL}/payment_intent`,
       {
@@ -48,7 +50,7 @@ export const ziinaService = {
         currency_code: params.currencyCode || 'AED',
         success_url: params.successUrl,
         cancel_url: params.cancelUrl,
-        message: params.message,
+        message: truncatedMessage,
         test: params.test ?? false,
       },
       {
