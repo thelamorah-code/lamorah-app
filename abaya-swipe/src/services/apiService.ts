@@ -256,6 +256,14 @@ export const apiService = {
       country: string;
       postalCode?: string;
     };
+    cartItems?: {
+      abayaId: string;
+      quantity?: number;
+      isCustom?: boolean;
+      customSize?: string;
+      customNotes?: string;
+      selectedColor?: string;
+    }[];
   }): Promise<{
     orderId: string;
     paymentIntentId: string;

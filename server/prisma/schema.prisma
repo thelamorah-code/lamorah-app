@@ -199,6 +199,7 @@ model ShippingAddress {
 
 model Order {
   id                    String           @id @default(uuid())
+  orderNumber           Int              @unique @default(autoincrement())
   userId                String
   shippingAddressId     String?
   subtotal              Float

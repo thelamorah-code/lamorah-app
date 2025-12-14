@@ -141,6 +141,16 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ navigation, rout
 
     setCheckoutLoading(true);
     try {
+      const cartItemsForApi = cartItems.map(item => ({
+        abayaId: item.abaya.id,
+        quantity: 1,
+        isCustom: item.size.selectedSize === 'custom',
+        customSize: item.size.selectedSize === 'custom' 
+          ? `Height: ${item.size.customHeight || 'N/A'}, Sleeve: ${item.size.customSleeveLength || 'N/A'}` 
+          : item.size.selectedSize,
+        customNotes: item.size.customNotes || '',
+      }));
+
       const addressData = {
         shippingAddress: {
           name: shippingAddress.name,
@@ -166,6 +176,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ navigation, rout
 
       const result = await apiService.createCheckoutPayment({ 
         test: true,
+        cartItems: cartItemsForApi,
         ...addressData,
       });
 

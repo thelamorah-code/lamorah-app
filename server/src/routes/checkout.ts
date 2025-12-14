@@ -21,31 +21,84 @@ interface AddressInput {
   postalCode?: string;
 }
 
+interface CartItemInput {
+  abayaId: string;
+  quantity?: number;
+  isCustom?: boolean;
+  customSize?: string;
+  customNotes?: string;
+  selectedColor?: string;
+}
+
 router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId!;
-    const { test = false, shippingAddress, billingAddress } = req.body as {
+    const { test = false, shippingAddress, billingAddress, cartItems } = req.body as {
       test?: boolean;
       shippingAddress?: AddressInput;
       billingAddress?: AddressInput;
+      cartItems?: CartItemInput[];
     };
 
-    const cart = await prisma.cart.findUnique({
-      where: { userId },
-      include: {
-        items: {
-          include: {
-            abaya: true
-          }
+    let items: any[] = [];
+    let subtotal = 0;
+
+    if (cartItems && cartItems.length > 0) {
+      const abayaIds = cartItems.map(item => item.abayaId);
+      const abayas = await prisma.abaya.findMany({
+        where: { id: { in: abayaIds } }
+      });
+
+      const abayaMap = new Map(abayas.map(a => [a.id, a]));
+
+      for (const cartItem of cartItems) {
+        const abaya = abayaMap.get(cartItem.abayaId);
+        if (abaya) {
+          const quantity = cartItem.quantity || 1;
+          items.push({
+            abayaId: cartItem.abayaId,
+            abaya,
+            quantity,
+            price: abaya.price,
+            isCustom: cartItem.isCustom || false,
+            customSize: cartItem.customSize,
+            customNotes: cartItem.customNotes,
+            selectedColor: cartItem.selectedColor
+          });
+          subtotal += abaya.price * quantity;
         }
       }
-    });
+    } else {
+      const cart = await prisma.cart.findUnique({
+        where: { userId },
+        include: {
+          items: {
+            include: {
+              abaya: true
+            }
+          }
+        }
+      });
 
-    if (!cart || cart.items.length === 0) {
+      if (cart && cart.items.length > 0) {
+        items = cart.items.map(item => ({
+          abayaId: item.abayaId,
+          abaya: item.abaya,
+          quantity: item.quantity,
+          price: item.abaya.price,
+          isCustom: item.isCustom,
+          customSize: item.customSize,
+          customNotes: item.customNotes,
+          selectedColor: item.selectedColor
+        }));
+        subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      }
+    }
+
+    if (items.length === 0) {
       return res.status(400).json({ error: 'Cart is empty' });
     }
 
-    const subtotal = cart.items.reduce((sum, item) => sum + (item.abaya.price * item.quantity), 0);
     const amountInFils = Math.round(subtotal * 100);
 
     if (amountInFils < 200) {
@@ -83,10 +136,10 @@ router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: 
         customerEmail: shippingAddress?.email,
         billingAddress: billingAddress ? JSON.stringify(billingAddress) : undefined,
         items: {
-          create: cart.items.map(item => ({
+          create: items.map(item => ({
             abayaId: item.abayaId,
             quantity: item.quantity,
-            price: item.abaya.price,
+            price: item.price,
             isCustom: item.isCustom,
             customSize: item.customSize,
             customNotes: item.customNotes,
@@ -96,8 +149,9 @@ router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: 
       }
     });
 
-    const itemNames = cart.items.map(item => item.abaya.name).join(', ');
-    const message = `THE LAMORAH Order #${order.id.slice(0, 8)} - ${itemNames}`;
+    const orderNumber = 1100 + order.orderNumber;
+    const itemNames = items.map(item => item.abaya.name).join(', ');
+    const message = `THE LAMORAH Order #${orderNumber} - ${itemNames}`;
 
     const paymentIntent = await ziinaService.createPaymentIntent({
       amount: amountInFils,
@@ -117,6 +171,7 @@ router.post('/create-payment', authenticateToken, async (req: AuthRequest, res: 
 
     res.json({
       orderId: order.id,
+      orderNumber,
       paymentIntentId: paymentIntent.id,
       redirectUrl: paymentIntent.redirect_url,
       amount: subtotal,
@@ -176,6 +231,8 @@ router.get('/verify-payment/:orderId', authenticateToken, async (req: AuthReques
       });
 
       const customerEmail = order.customerEmail || order.user?.email;
+      const orderNumber = 1100 + order.orderNumber;
+      
       if (customerEmail && order.shippingAddress) {
         let billingAddr = undefined;
         if (order.billingAddress) {
@@ -187,7 +244,7 @@ router.get('/verify-payment/:orderId', authenticateToken, async (req: AuthReques
         }
 
         await emailService.sendOrderConfirmation({
-          orderId: order.id,
+          orderId: String(orderNumber),
           customerEmail,
           customerName: order.shippingAddress.name,
           items: order.items.map(item => ({
@@ -223,6 +280,7 @@ router.get('/verify-payment/:orderId', authenticateToken, async (req: AuthReques
         success: true,
         status: 'succeeded',
         orderId: order.id,
+        orderNumber,
         message: 'Payment successful! Your order is confirmed.'
       });
     } else if (paymentIntent.status === 'failed') {
@@ -279,7 +337,10 @@ router.get('/order/:orderId', authenticateToken, async (req: AuthRequest, res: R
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    res.json(order);
+    res.json({
+      ...order,
+      displayOrderNumber: 1100 + order.orderNumber
+    });
   } catch (error) {
     console.error('Get order error:', error);
     res.status(500).json({ error: 'Failed to get order' });

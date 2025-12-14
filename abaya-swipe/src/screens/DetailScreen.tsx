@@ -264,7 +264,12 @@ export const DetailScreen: React.FC<DetailScreenProps> = ({ navigation, route })
           <Text style={styles.backText}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Details</Text>
-        <View style={styles.placeholder} />
+        <TouchableOpacity
+          style={styles.cartButton}
+          onPress={() => navigation.navigate('Cart')}
+        >
+          <Text style={styles.cartIcon}>🛒</Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -1041,6 +1046,12 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     width: 44,
+  },
+  cartButton: {
+    padding: 8,
+  },
+  cartIcon: {
+    fontSize: 22,
   },
   content: {
     flex: 1,
