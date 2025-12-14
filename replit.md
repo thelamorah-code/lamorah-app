@@ -62,6 +62,24 @@ Preferred communication style: Simple, everyday language.
 - **Customer Care Chat Modal**: Send questions to support team
 - **Cart Badge**: Shows item count in SwipeScreen header
 
+### Ziina Payment Integration (December 2025)
+- **Payment Flow**:
+  - CartScreen checkout button creates order and Ziina payment intent
+  - User is redirected to Ziina's hosted payment page
+  - After payment, user is redirected back to app with status in URL
+  - PaymentSuccessScreen verifies payment and clears cart
+  - PaymentCancelScreen allows user to return to cart
+- **Backend Endpoints**:
+  - `POST /api/checkout/create-payment` - Creates order and Ziina payment intent
+  - `GET /api/checkout/verify-payment/:orderId` - Verifies payment status
+  - `GET /api/checkout/order/:orderId` - Gets order details
+- **Key Files**:
+  - `server/src/services/ziinaService.ts` - Ziina API integration
+  - `server/src/routes/checkout.ts` - Checkout endpoints
+  - `abaya-swipe/src/screens/PaymentSuccessScreen.tsx` - Success page
+  - `abaya-swipe/src/screens/PaymentCancelScreen.tsx` - Cancel page
+- **Environment**: ZIINA_API_KEY secret required
+
 ### New Features
 - 4 abaya categories: Everyday, Occasion, Travel, Couture
 - Category-based browsing via ExploreCollectionsScreen
@@ -86,7 +104,10 @@ Stack Navigator:
 │   └── ProfileTab
 ├── Detail (modal)
 ├── ExploreCollections (modal)
-└── CategorySwipe
+├── CategorySwipe
+├── Cart (modal)
+├── PaymentSuccess
+└── PaymentCancel
 ```
 
 ### Frontend Architecture
