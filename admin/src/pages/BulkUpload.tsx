@@ -27,6 +27,15 @@ export default function BulkUpload() {
   const [processingAll, setProcessingAll] = useState(false);
   const [processedCount, setProcessedCount] = useState(0);
   const [error, setError] = useState('');
+  const [defaultMode, setDefaultMode] = useState('clean_product_image');
+
+const MODES = [
+  { id: 'clean_product_image',      icon: '✨', label: 'Clean Product Image',          desc: 'Remove overlays & text. Clean or white background. Keep abaya as-is.' },
+  { id: 'faceless_model_lifestyle', icon: '🌿', label: 'Faceless Model – Lifestyle',   desc: 'Modest faceless model in a Gulf/UAE lifestyle setting. No face shown.' },
+  { id: 'luxury_flatlay',           icon: '🖼️', label: 'Luxury Flat Lay',              desc: 'Top-down artistic flat lay on a marble or gold-toned surface with props.' },
+  { id: 'mannequin_ecommerce',      icon: '🪆', label: 'Mannequin – Ecommerce',        desc: 'White mannequin on pure white background. Full garment clearly visible.' },
+  { id: 'original_only',            icon: '🔒', label: 'Original Only – No AI',        desc: 'Skip AI enhancement. Publish the original uploaded image after review.' },
+];
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -55,6 +64,7 @@ export default function BulkUpload() {
       const formData = new FormData();
       selectedFiles.forEach(f => formData.append('images', f));
       if (label) formData.append('label', label);
+      formData.append('defaultEnhancementMode', defaultMode);
 
       setUploadProgress(40);
       const res = await api.post('/admin/bulk-upload/images', formData, {
@@ -136,6 +146,38 @@ export default function BulkUpload() {
               onChange={e => setLabel(e.target.value)}
               placeholder="e.g. Winter Collection Dec 2025"
             />
+          </div>
+
+          {/* Enhancement Mode Selector */}
+          <div className="form-group" style={{ marginBottom: 28 }}>
+            <label style={{ marginBottom: 12, display: 'block' }}>
+              AI Enhancement Mode
+              <span style={{ color: '#888', fontWeight: 400, marginLeft: 8, fontSize: 12 }}>
+                — applies to every image in this batch
+              </span>
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
+              {MODES.map(m => (
+                <div
+                  key={m.id}
+                  onClick={() => setDefaultMode(m.id)}
+                  style={{
+                    border: `2px solid ${defaultMode === m.id ? '#d4af37' : '#2a2a2a'}`,
+                    borderRadius: 10,
+                    padding: '12px 14px',
+                    cursor: 'pointer',
+                    background: defaultMode === m.id ? 'rgba(212,175,55,0.06)' : '#111',
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  <div style={{ fontSize: 22, marginBottom: 6 }}>{m.icon}</div>
+                  <div style={{ fontWeight: 600, fontSize: 13, color: defaultMode === m.id ? '#d4af37' : '#eee', marginBottom: 4 }}>
+                    {m.label}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#666', lineHeight: 1.5 }}>{m.desc}</div>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div

@@ -5,6 +5,14 @@ import api from '../api';
 
 const CATEGORIES = ['Everyday', 'Occasion', 'Travel', 'Couture'];
 
+const MODES = [
+  { id: 'clean_product_image',      icon: '✨', label: 'Clean Product Image',        desc: 'Remove overlays & text. Clean or white background. Keep abaya as-is.' },
+  { id: 'faceless_model_lifestyle', icon: '🌿', label: 'Faceless Model – Lifestyle', desc: 'Modest faceless model in a Gulf/UAE lifestyle setting. No face shown.' },
+  { id: 'luxury_flatlay',           icon: '🖼️', label: 'Luxury Flat Lay',            desc: 'Top-down flat lay on marble or gold surface with UAE lifestyle props.' },
+  { id: 'mannequin_ecommerce',      icon: '🪆', label: 'Mannequin – Ecommerce',      desc: 'White mannequin on pure white background. Full garment clearly visible.' },
+  { id: 'original_only',            icon: '🔒', label: 'Original Only – No AI',      desc: 'Skip AI enhancement entirely. Publish original image after review.' },
+];
+
 const statusColor = (s: string) => {
   const map: Record<string, string> = {
     uploaded: '#888', processing: '#f59e0b', ai_ready: '#3b82f6',
@@ -68,6 +76,7 @@ export default function DraftDetail() {
   const [checklist, setChecklist] = useState<Record<string, boolean>>({});
   const [saveMsg, setSaveMsg] = useState('');
   const [publishError, setPublishError] = useState('');
+  const [enhancementMode, setEnhancementMode] = useState('clean_product_image');
 
   useEffect(() => {
     if (draft) {
@@ -100,6 +109,7 @@ export default function DraftDetail() {
       if (draft.approvedImagePath === draft.aiImagePath && draft.aiImagePath) {
         setChosenImage('ai');
       }
+      if (draft.enhancementMode) setEnhancementMode(draft.enhancementMode);
     }
   }, [draft]);
 
@@ -280,8 +290,44 @@ export default function DraftDetail() {
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 24 }}>
-        {/* Left column: Images + Flags + Checklist */}
+        {/* Left column: Mode + Images + Flags + Checklist */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+
+          {/* Enhancement Mode Selector */}
+          <div className="card">
+            <h3 style={{ marginTop: 0, marginBottom: 4, fontSize: 15 }}>AI Enhancement Mode</h3>
+            <div style={{ fontSize: 12, color: '#888', marginBottom: 14 }}>
+              {draft.status === 'uploaded' || draft.status === 'failed'
+                ? 'Choose how the AI should present this abaya before running AI'
+                : 'Mode used for AI enhancement — change and re-run AI to switch'}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {MODES.map(m => (
+                <div
+                  key={m.id}
+                  onClick={() => {
+                    setEnhancementMode(m.id);
+                    api.patch(`/admin/bulk-upload/drafts/${id}`, { enhancementMode: m.id });
+                  }}
+                  style={{
+                    display: 'flex', alignItems: 'flex-start', gap: 10,
+                    border: `2px solid ${enhancementMode === m.id ? '#d4af37' : '#222'}`,
+                    borderRadius: 8, padding: '10px 12px', cursor: 'pointer',
+                    background: enhancementMode === m.id ? 'rgba(212,175,55,0.06)' : 'transparent',
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  <span style={{ fontSize: 18, lineHeight: 1.3 }}>{m.icon}</span>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 12, color: enhancementMode === m.id ? '#d4af37' : '#ccc', marginBottom: 2 }}>
+                      {m.label}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#555', lineHeight: 1.5 }}>{m.desc}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
 
           {/* Images */}
           <div className="card">

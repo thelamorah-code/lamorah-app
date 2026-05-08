@@ -47,6 +47,11 @@ router.post('/images', upload.array('images', 50), async (req: AuthRequest, res:
       },
     });
 
+    const validModes = ['clean_product_image', 'faceless_model_lifestyle', 'luxury_flatlay', 'mannequin_ecommerce', 'original_only'];
+    const defaultMode = validModes.includes(req.body.defaultEnhancementMode)
+      ? req.body.defaultEnhancementMode
+      : 'clean_product_image';
+
     const drafts = await Promise.all(
       files.map(file =>
         prisma.abayaDraft.create({
@@ -55,6 +60,7 @@ router.post('/images', upload.array('images', 50), async (req: AuthRequest, res:
             uploadedBy: adminId,
             status: 'uploaded',
             originalImagePath: `/uploads/${file.filename}`,
+            enhancementMode: defaultMode as any,
           },
         })
       )
@@ -127,7 +133,7 @@ router.patch('/drafts/:id', async (req: AuthRequest, res: Response) => {
   try {
     const textFields = [
       'name', 'price', 'category', 'brand', 'material', 'fabric',
-      'style', 'colors', 'adminNotes', 'status',
+      'style', 'colors', 'adminNotes', 'status', 'enhancementMode',
       'aiSuggestedName', 'aiColor', 'aiFabric', 'aiStyle', 'aiCut',
       'aiSleeveType', 'aiOccasion', 'aiEmbroideryLevel', 'aiOpenClosed',
       'aiLuxuryLevel', 'aiDescription', 'aiCategory',
@@ -165,9 +171,10 @@ router.post('/drafts/:id/process', async (req: AuthRequest, res: Response) => {
     await prisma.abayaDraft.update({ where: { id: draft.id }, data: { status: 'processing' } });
 
     try {
+      const mode = (draft.enhancementMode as any) || 'clean_product_image';
       const [tags, aiImagePath] = await Promise.all([
         aiTaggingService.analyzeImage(draft.originalImagePath),
-        aiImageEnhanceService.enhanceImage(draft.originalImagePath),
+        aiImageEnhanceService.enhanceImage(draft.originalImagePath, mode),
       ]);
 
       const updated = await prisma.abayaDraft.update({
@@ -229,9 +236,10 @@ router.post('/batches/:batchId/process-all', async (req: AuthRequest, res: Respo
     for (const draft of drafts) {
       try {
         await prisma.abayaDraft.update({ where: { id: draft.id }, data: { status: 'processing' } });
+        const draftMode = (draft.enhancementMode as any) || 'clean_product_image';
         const [tags, aiImagePath] = await Promise.all([
           aiTaggingService.analyzeImage(draft.originalImagePath),
-          aiImageEnhanceService.enhanceImage(draft.originalImagePath),
+          aiImageEnhanceService.enhanceImage(draft.originalImagePath, draftMode),
         ]);
         await prisma.abayaDraft.update({
           where: { id: draft.id },

@@ -363,6 +363,14 @@ enum DraftStatus {
   failed
 }
 
+enum EnhancementMode {
+  clean_product_image
+  faceless_model_lifestyle
+  luxury_flatlay
+  mannequin_ecommerce
+  original_only
+}
+
 model UploadBatch {
   id         String       @id @default(uuid())
   adminId    String
@@ -385,6 +393,7 @@ model AbayaDraft {
   originalImagePath   String
   aiImagePath         String?
   approvedImagePath   String?
+  enhancementMode     EnhancementMode @default(clean_product_image)
 
   abayaId             String?
 
