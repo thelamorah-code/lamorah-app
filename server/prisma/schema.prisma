@@ -352,3 +352,74 @@ model EmailOtp {
   @@index([email])
   @@map("email_otps")
 }
+
+enum DraftStatus {
+  uploaded
+  processing
+  ai_ready
+  needs_review
+  approved
+  published
+  failed
+}
+
+model UploadBatch {
+  id         String       @id @default(uuid())
+  adminId    String
+  label      String?
+  totalCount Int          @default(0)
+  doneCount  Int          @default(0)
+  failCount  Int          @default(0)
+  createdAt  DateTime     @default(now())
+  drafts     AbayaDraft[]
+
+  @@map("upload_batches")
+}
+
+model AbayaDraft {
+  id                  String      @id @default(uuid())
+  batchId             String?
+  uploadedBy          String
+  status              DraftStatus @default(uploaded)
+
+  originalImagePath   String
+  aiImagePath         String?
+  approvedImagePath   String?
+
+  abayaId             String?
+
+  aiSuggestedName     String?
+  aiColor             String?
+  aiFabric            String?
+  aiStyle             String?
+  aiCut               String?
+  aiSleeveType        String?
+  aiOccasion          String?
+  aiEmbroideryLevel   String?
+  aiOpenClosed        String?
+  aiLuxuryLevel       String?
+  aiDescription       String?
+  aiCategory          String?
+
+  name                String?
+  price               Float?
+  category            String?
+  brand               String?
+  material            String?
+  fabric              String?
+  style               String?
+  colors              String[]    @default([])
+  adminNotes          String?
+
+  aiError             String?
+  retryCount          Int         @default(0)
+
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  batch               UploadBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([batchId])
+  @@map("abaya_drafts")
+}

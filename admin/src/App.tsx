@@ -10,6 +10,9 @@ import Reports from './pages/Reports';
 import Users from './pages/Users';
 import ShippingFees from './pages/ShippingFees';
 import Categories from './pages/Categories';
+import BulkUpload from './pages/BulkUpload';
+import DraftQueue from './pages/DraftQueue';
+import DraftDetail from './pages/DraftDetail';
 import Layout from './components/Layout';
 import './App.css';
 
@@ -45,6 +48,9 @@ function App() {
                     <Route path="/users" element={<Users />} />
                     <Route path="/shipping" element={<ShippingFees />} />
                     <Route path="/categories" element={<Categories />} />
+                    <Route path="/bulk-upload" element={<BulkUpload />} />
+                    <Route path="/drafts" element={<DraftQueue />} />
+                    <Route path="/drafts/:id" element={<DraftDetail />} />
                   </Routes>
                 </Layout>
               </ProtectedRoute>

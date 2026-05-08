@@ -11,8 +11,11 @@ import {
 import { calculateBadges } from "../services/badgeService";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import bulkUploadRouter from "./bulkUpload";
 
 const router = Router();
+
+router.use('/bulk-upload', bulkUploadRouter);
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {

@@ -60,6 +60,16 @@ export default function Layout({ children }: LayoutProps) {
               Reports
             </NavLink>
           </li>
+          <li style={{ borderTop: '1px solid #222', marginTop: 8, paddingTop: 8 }}>
+            <NavLink to="/bulk-upload" className={({ isActive }) => isActive ? 'active' : ''}>
+              Bulk Upload
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/drafts" className={({ isActive }) => isActive ? 'active' : ''}>
+              Draft Queue
+            </NavLink>
+          </li>
         </ul>
         <div className="sidebar-footer">
           <button className="logout-btn" onClick={handleLogout}>
