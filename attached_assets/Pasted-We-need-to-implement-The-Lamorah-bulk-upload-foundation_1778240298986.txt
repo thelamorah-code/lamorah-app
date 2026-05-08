@@ -1,0 +1,104 @@
+We need to implement The Lamorah bulk upload foundation carefully and cost-effectively.
+
+Important: Do not connect paid AI APIs yet. First build the system architecture with mock AI services so we can test the full workflow before spending money.
+
+Goal:
+Build a scalable admin bulk upload + draft review pipeline for abaya listings.
+
+Please implement this in one clean phase:
+
+1. Database
+
+* Add UploadBatch table
+* Add AbayaDraft table
+* Add DraftStatus enum:
+  uploaded, processing, ai_ready, needs_review, approved, published, failed
+* Preserve original image path
+* Store optional AI image path
+* Store approved image path
+* Store AI suggested fields:
+  suggested name, color, fabric, style, cut, sleeve type, occasion, embroidery level, open/closed, luxury level, description, suggested category
+* Store admin override fields:
+  name, price, category, brand, material, fabric, style, colors, admin notes
+
+2. Cloud/image storage preparation
+
+* Keep existing local upload working for now
+* But create a storage service abstraction so later we can switch from local disk to Cloudinary without rewriting the whole app
+* All image saving should go through this storage service
+
+3. Backend routes
+   Create admin routes under:
+   /api/admin/bulk-upload
+
+Routes needed:
+
+* POST /images — upload multiple images, create batch, create draft for each image
+* GET /drafts — list drafts with filters by status and batch
+* GET /drafts/:id — get draft details
+* PATCH /drafts/:id — edit admin fields and status
+* POST /drafts/:id/process — run mock AI processing for one draft
+* POST /batches/:batchId/process-all — run mock AI processing for all drafts in batch
+* POST /drafts/:id/approve-image — choose original or AI image
+* POST /drafts/:id/retry — retry failed draft
+* POST /drafts/:id/publish — convert approved draft into live abaya listing
+* POST /bulk-approve — approve selected drafts
+* POST /bulk-publish — publish selected approved drafts
+* DELETE /drafts/:id — delete draft
+
+4. Mock AI services
+   Create:
+
+* aiTaggingService.ts
+* aiImageEnhanceService.ts
+
+For now these should NOT call real AI.
+They should return mock/test data so we can test the workflow:
+
+* suggested name
+* tags
+* description
+* suggested category
+* AI image path can temporarily use the original image path or create a copied placeholder
+
+Important:
+Design these services so later we can replace the mock logic with real AI API calls without changing the admin pages or database.
+
+5. Admin panel
+   Create:
+
+* BulkUpload page
+* DraftQueue page
+* DraftDetail page
+
+Admin should be able to:
+
+* upload many images at once
+* see batch progress
+* see each draft status
+* process selected drafts
+* review original vs AI image
+* edit title, seller/brand, price, category, tags, description
+* approve image
+* approve listing
+* publish listing
+* bulk approve/publish selected drafts
+
+6. Publishing logic
+   Create draftPublishService.ts:
+
+* When admin publishes a draft, create a normal live abaya listing using the existing abayas and abaya_images system
+* Set draft status to published
+* Link draft to created abayaId
+* Published listings should appear in the existing app swipe feed without changing the mobile app
+
+7. Safety
+
+* Do not publish drafts automatically
+* Do not delete original uploaded images
+* Do not change existing one-by-one upload flow
+* Do not break current admin abaya management
+* Do not connect paid AI APIs yet
+* Do not change mobile app screens in this phase
+
+Before implementing, show me the exact files you will create/change and confirm the migration steps.
