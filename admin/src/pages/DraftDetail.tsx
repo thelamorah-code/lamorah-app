@@ -13,6 +13,36 @@ const statusColor = (s: string) => {
   return map[s] || '#888';
 };
 
+interface Flag { key: string; label: string; severity: 'error' | 'warn' }
+
+const FLAGS: Flag[] = [
+  { key: 'flagPhoneOverlay',       label: 'Phone number / text overlay present',  severity: 'error' },
+  { key: 'flagPriceOverlay',       label: 'Price overlay present',                severity: 'error' },
+  { key: 'flagLowQuality',         label: 'Low image quality detected',            severity: 'warn'  },
+  { key: 'flagClutteredBackground',label: 'Background clutter detected',           severity: 'warn'  },
+  { key: 'flagFaceVisible',        label: 'Face visible in image',                 severity: 'warn'  },
+  { key: 'flagColorLowConfidence', label: 'Color confidence low — please verify',  severity: 'warn'  },
+  { key: 'flagMissingPrice',       label: 'Price not set',                         severity: 'error' },
+  { key: 'flagMissingSeller',      label: 'Seller / brand not set',                severity: 'warn'  },
+];
+
+interface ChecklistItem {
+  key: string;
+  label: string;
+  required: boolean;
+}
+
+const CHECKLIST: ChecklistItem[] = [
+  { key: 'originalReviewed',    label: 'Original image reviewed',                        required: true  },
+  { key: 'imageApproved',       label: 'Approved image selected (original or AI)',        required: true  },
+  { key: 'titleChecked',        label: 'Title verified and looks good',                   required: true  },
+  { key: 'colorChecked',        label: 'Color confirmed (not Unknown)',                   required: true  },
+  { key: 'priceAdded',          label: 'Price added (AED)',                               required: true  },
+  { key: 'sellerChecked',       label: 'Seller / brand verified',                        required: false },
+  { key: 'categoryChecked',     label: 'Category confirmed',                             required: true  },
+  { key: 'overlayAccepted',     label: 'Phone/text overlay removed or accepted as-is',   required: true  },
+];
+
 export default function DraftDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -33,34 +63,40 @@ export default function DraftDetail() {
     aiSleeveType: '', aiOccasion: '', aiEmbroideryLevel: '', aiOpenClosed: '',
     aiLuxuryLevel: '', aiDescription: '', aiCategory: '',
   });
+  const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [chosenImage, setChosenImage] = useState<'original' | 'ai'>('original');
+  const [checklist, setChecklist] = useState<Record<string, boolean>>({});
   const [saveMsg, setSaveMsg] = useState('');
+  const [publishError, setPublishError] = useState('');
 
   useEffect(() => {
     if (draft) {
       setForm({
-        name: draft.name || '',
-        price: draft.price ? String(draft.price) : '',
-        category: draft.category || draft.aiCategory || 'Everyday',
-        brand: draft.brand || 'THE LAMORAH',
-        material: draft.material || draft.aiFabric || '',
-        fabric: draft.fabric || draft.aiFabric || '',
-        style: draft.style || draft.aiStyle || '',
-        colors: draft.colors?.join(', ') || draft.aiColor || '',
-        adminNotes: draft.adminNotes || '',
-        aiSuggestedName: draft.aiSuggestedName || '',
-        aiColor: draft.aiColor || '',
-        aiFabric: draft.aiFabric || '',
-        aiStyle: draft.aiStyle || '',
-        aiCut: draft.aiCut || '',
-        aiSleeveType: draft.aiSleeveType || '',
-        aiOccasion: draft.aiOccasion || '',
-        aiEmbroideryLevel: draft.aiEmbroideryLevel || '',
-        aiOpenClosed: draft.aiOpenClosed || '',
-        aiLuxuryLevel: draft.aiLuxuryLevel || '',
-        aiDescription: draft.aiDescription || '',
-        aiCategory: draft.aiCategory || '',
+        name:             draft.name || '',
+        price:            draft.price ? String(draft.price) : '',
+        category:         draft.category || draft.aiCategory || 'Everyday',
+        brand:            draft.brand || 'THE LAMORAH',
+        material:         draft.material || draft.aiFabric || '',
+        fabric:           draft.fabric || draft.aiFabric || '',
+        style:            draft.style || draft.aiStyle || '',
+        colors:           draft.colors?.join(', ') || (draft.aiColor && draft.aiColor !== 'Unknown' ? draft.aiColor : ''),
+        adminNotes:       draft.adminNotes || '',
+        aiSuggestedName:  draft.aiSuggestedName || '',
+        aiColor:          draft.aiColor || '',
+        aiFabric:         draft.aiFabric || '',
+        aiStyle:          draft.aiStyle || '',
+        aiCut:            draft.aiCut || '',
+        aiSleeveType:     draft.aiSleeveType || '',
+        aiOccasion:       draft.aiOccasion || '',
+        aiEmbroideryLevel:draft.aiEmbroideryLevel || '',
+        aiOpenClosed:     draft.aiOpenClosed || '',
+        aiLuxuryLevel:    draft.aiLuxuryLevel || '',
+        aiDescription:    draft.aiDescription || '',
+        aiCategory:       draft.aiCategory || '',
       });
+      const f: Record<string, boolean> = {};
+      FLAGS.forEach(fl => { f[fl.key] = draft[fl.key] || false; });
+      setFlags(f);
       if (draft.approvedImagePath === draft.aiImagePath && draft.aiImagePath) {
         setChosenImage('ai');
       }
@@ -72,7 +108,7 @@ export default function DraftDetail() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['draft', id] });
       setSaveMsg('Saved ✓');
-      setTimeout(() => setSaveMsg(''), 2000);
+      setTimeout(() => setSaveMsg(''), 2500);
     },
   });
 
@@ -94,7 +130,13 @@ export default function DraftDetail() {
 
   const publishMutation = useMutation({
     mutationFn: () => api.post(`/admin/bulk-upload/drafts/${id}/publish`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['draft', id] }),
+    onSuccess: () => {
+      setPublishError('');
+      queryClient.invalidateQueries({ queryKey: ['draft', id] });
+    },
+    onError: (err: any) => {
+      setPublishError(err.response?.data?.error || 'Publish failed');
+    },
   });
 
   const retryMutation = useMutation({
@@ -103,28 +145,31 @@ export default function DraftDetail() {
   });
 
   const handleSave = () => {
+    const flagData: Record<string, boolean> = {};
+    FLAGS.forEach(fl => { flagData[fl.key] = flags[fl.key] || false; });
     saveMutation.mutate({
-      name: form.name || undefined,
-      price: form.price ? parseFloat(form.price) : undefined,
-      category: form.category,
-      brand: form.brand,
-      material: form.material,
-      fabric: form.fabric,
-      style: form.style,
-      colors: form.colors ? form.colors.split(',').map(c => c.trim()).filter(Boolean) : [],
-      adminNotes: form.adminNotes,
-      aiDescription: form.aiDescription,
-      aiSuggestedName: form.aiSuggestedName,
-      aiColor: form.aiColor,
-      aiFabric: form.aiFabric,
-      aiStyle: form.aiStyle,
-      aiCut: form.aiCut,
-      aiSleeveType: form.aiSleeveType,
-      aiOccasion: form.aiOccasion,
-      aiEmbroideryLevel: form.aiEmbroideryLevel,
-      aiOpenClosed: form.aiOpenClosed,
-      aiLuxuryLevel: form.aiLuxuryLevel,
-      aiCategory: form.aiCategory,
+      name:             form.name || undefined,
+      price:            form.price ? parseFloat(form.price) : undefined,
+      category:         form.category,
+      brand:            form.brand,
+      material:         form.material,
+      fabric:           form.fabric,
+      style:            form.style,
+      colors:           form.colors ? form.colors.split(',').map(c => c.trim()).filter(Boolean) : [],
+      adminNotes:       form.adminNotes,
+      aiDescription:    form.aiDescription,
+      aiSuggestedName:  form.aiSuggestedName,
+      aiColor:          form.aiColor,
+      aiFabric:         form.aiFabric,
+      aiStyle:          form.aiStyle,
+      aiCut:            form.aiCut,
+      aiSleeveType:     form.aiSleeveType,
+      aiOccasion:       form.aiOccasion,
+      aiEmbroideryLevel:form.aiEmbroideryLevel,
+      aiOpenClosed:     form.aiOpenClosed,
+      aiLuxuryLevel:    form.aiLuxuryLevel,
+      aiCategory:       form.aiCategory,
+      ...flagData,
     });
   };
 
@@ -133,11 +178,23 @@ export default function DraftDetail() {
     approveImageMutation.mutate(choice);
   };
 
-  if (isLoading) return <div style={{ padding: 40, textAlign: 'center' }}>Loading...</div>;
+  const toggleFlag = (key: string) => {
+    setFlags(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const toggleCheck = (key: string) => {
+    setChecklist(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const requiredChecksComplete = CHECKLIST.filter(c => c.required).every(c => checklist[c.key]);
+  const activeFlags = FLAGS.filter(f => flags[f.key]);
+
+  if (isLoading) return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>Loading...</div>;
   if (!draft) return <div style={{ padding: 40, textAlign: 'center', color: '#ef4444' }}>Draft not found</div>;
 
   const isProcessed = !['uploaded', 'processing', 'failed'].includes(draft.status);
-  const canPublish = ['approved', 'needs_review', 'ai_ready'].includes(draft.status);
+  const canApprove = ['needs_review', 'ai_ready'].includes(draft.status);
+  const canPublish = draft.status === 'approved';
 
   return (
     <div>
@@ -163,16 +220,20 @@ export default function DraftDetail() {
               {processMutation.isPending ? 'Processing...' : '⚡ Run AI'}
             </button>
           )}
-          {canPublish && draft.status !== 'approved' && (
+          {canApprove && (
             <button className="btn btn-secondary" onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending}>
-              ✓ Approve
+              ✓ Mark Approved
             </button>
           )}
-          {draft.status === 'approved' && (
+          {canPublish && (
             <button
               className="btn btn-primary"
-              onClick={() => { if (confirm('Publish this as a live listing?')) publishMutation.mutate(); }}
-              disabled={publishMutation.isPending}
+              disabled={!requiredChecksComplete || publishMutation.isPending}
+              title={!requiredChecksComplete ? 'Complete the review checklist first' : ''}
+              onClick={() => {
+                setPublishError('');
+                if (confirm('Publish this as a live listing on the app?')) publishMutation.mutate();
+              }}
             >
               {publishMutation.isPending ? 'Publishing...' : '🚀 Publish Live'}
             </button>
@@ -183,87 +244,246 @@ export default function DraftDetail() {
         </div>
       </div>
 
-      {draft.aiError && (
-        <div style={{ background: '#ef444422', border: '1px solid #ef4444', borderRadius: 8, padding: 16, marginBottom: 16, color: '#ef4444' }}>
-          <strong>AI Error:</strong> {draft.aiError}
+      {publishError && (
+        <div style={{ background: '#ef444422', border: '1px solid #ef4444', borderRadius: 8, padding: 14, marginBottom: 16, color: '#ef4444', fontSize: 14 }}>
+          <strong>Cannot publish:</strong> {publishError}
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 24 }}>
-        {/* Left: Images */}
-        <div>
+      {/* Quality Flags Banner */}
+      {isProcessed && activeFlags.length > 0 && (
+        <div style={{ background: '#1a1200', border: '1px solid #f59e0b44', borderRadius: 8, padding: 16, marginBottom: 20 }}>
+          <div style={{ fontWeight: 600, color: '#f59e0b', marginBottom: 10, fontSize: 14 }}>
+            ⚠ Image Quality Flags Detected
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {activeFlags.map(f => (
+              <div key={f.key} style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                background: f.severity === 'error' ? '#ef444422' : '#f59e0b22',
+                border: `1px solid ${f.severity === 'error' ? '#ef4444' : '#f59e0b'}44`,
+                borderRadius: 6, padding: '5px 10px', fontSize: 13,
+                color: f.severity === 'error' ? '#ef4444' : '#f59e0b',
+              }}>
+                {f.severity === 'error' ? '✕' : '!'} {f.label}
+                <button
+                  onClick={() => toggleFlag(f.key)}
+                  style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', fontSize: 12, padding: 0 }}
+                  title="Dismiss flag"
+                >
+                  dismiss
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 24 }}>
+        {/* Left column: Images + Flags + Checklist */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+
+          {/* Images */}
           <div className="card">
-            <h3 style={{ marginTop: 0 }}>Images</h3>
+            <h3 style={{ marginTop: 0, marginBottom: 16 }}>Images</h3>
 
             <div style={{ marginBottom: 16 }}>
-              <div style={{ color: '#888', fontSize: 13, marginBottom: 8 }}>Original Image</div>
+              <div style={{ color: '#888', fontSize: 12, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>Original</div>
               <div
                 style={{
                   border: chosenImage === 'original' ? '2px solid #d4af37' : '2px solid #333',
-                  borderRadius: 8, overflow: 'hidden', cursor: 'pointer',
+                  borderRadius: 8, overflow: 'hidden', cursor: 'pointer', position: 'relative',
                 }}
                 onClick={() => handleChooseImage('original')}
               >
                 <img src={draft.originalImagePath} alt="Original" style={{ width: '100%', display: 'block' }}
-                  onError={e => { (e.target as HTMLImageElement).alt = 'Image not found'; }} />
+                  onError={e => { (e.target as HTMLImageElement).style.opacity = '0.2'; }} />
+                {chosenImage === 'original' && (
+                  <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: '#d4af37cc', color: '#000', fontSize: 12, fontWeight: 700, textAlign: 'center', padding: 5 }}>
+                    ✓ SELECTED
+                  </div>
+                )}
               </div>
-              {chosenImage === 'original' && (
-                <div style={{ textAlign: 'center', color: '#d4af37', fontSize: 13, marginTop: 6 }}>✓ Selected</div>
-              )}
             </div>
 
             {draft.aiImagePath && (
               <div>
-                <div style={{ color: '#888', fontSize: 13, marginBottom: 8 }}>AI Enhanced Image</div>
+                <div style={{ color: '#888', fontSize: 12, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>AI Enhanced</div>
                 <div
                   style={{
                     border: chosenImage === 'ai' ? '2px solid #d4af37' : '2px solid #333',
-                    borderRadius: 8, overflow: 'hidden', cursor: 'pointer',
+                    borderRadius: 8, overflow: 'hidden', cursor: 'pointer', position: 'relative',
                   }}
                   onClick={() => handleChooseImage('ai')}
                 >
                   <img src={draft.aiImagePath} alt="AI Enhanced" style={{ width: '100%', display: 'block' }} />
+                  {chosenImage === 'ai' && (
+                    <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: '#d4af37cc', color: '#000', fontSize: 12, fontWeight: 700, textAlign: 'center', padding: 5 }}>
+                      ✓ SELECTED
+                    </div>
+                  )}
                 </div>
-                {chosenImage === 'ai' && (
-                  <div style={{ textAlign: 'center', color: '#d4af37', fontSize: 13, marginTop: 6 }}>✓ Selected</div>
-                )}
+              </div>
+            )}
+
+            {!draft.aiImagePath && isProcessed && (
+              <div style={{ color: '#888', fontSize: 13, textAlign: 'center', padding: 12, border: '1px dashed #333', borderRadius: 8 }}>
+                No AI enhanced image
               </div>
             )}
           </div>
+
+          {/* Quality Flags Control (toggle individually) */}
+          {isProcessed && (
+            <div className="card">
+              <h3 style={{ marginTop: 0, marginBottom: 14, fontSize: 15 }}>Quality Flags</h3>
+              <div style={{ fontSize: 12, color: '#888', marginBottom: 12 }}>Toggle to mark or dismiss each flag</div>
+              {FLAGS.map(f => (
+                <label
+                  key={f.key}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0',
+                    borderBottom: '1px solid #1a1a1a', cursor: 'pointer',
+                    color: flags[f.key] ? (f.severity === 'error' ? '#ef4444' : '#f59e0b') : '#555',
+                    fontSize: 13,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={flags[f.key] || false}
+                    onChange={() => toggleFlag(f.key)}
+                    style={{ width: 14, height: 14 }}
+                  />
+                  {f.label}
+                </label>
+              ))}
+            </div>
+          )}
+
+          {/* Review Checklist */}
+          {isProcessed && (
+            <div className="card" style={{ border: `1px solid ${requiredChecksComplete ? '#10b98133' : '#f59e0b33'}` }}>
+              <h3 style={{ marginTop: 0, marginBottom: 4, fontSize: 15 }}>
+                Review Checklist
+              </h3>
+              <div style={{ fontSize: 12, color: '#888', marginBottom: 14 }}>
+                Required items must be checked before publishing
+              </div>
+              {CHECKLIST.map(item => (
+                <label
+                  key={item.key}
+                  style={{
+                    display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0',
+                    borderBottom: '1px solid #1a1a1a', cursor: 'pointer', fontSize: 13,
+                    color: checklist[item.key] ? '#10b981' : (item.required ? '#fff' : '#888'),
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checklist[item.key] || false}
+                    onChange={() => toggleCheck(item.key)}
+                    style={{ width: 15, height: 15, marginTop: 1, flexShrink: 0 }}
+                  />
+                  <span>
+                    {item.label}
+                    {item.required && (
+                      <span style={{ color: '#ef4444', marginLeft: 4, fontSize: 11 }}>*</span>
+                    )}
+                  </span>
+                </label>
+              ))}
+              {canPublish && !requiredChecksComplete && (
+                <div style={{ marginTop: 12, color: '#f59e0b', fontSize: 12 }}>
+                  ⚠ Complete all required items (*) to enable publish
+                </div>
+              )}
+              {canPublish && requiredChecksComplete && (
+                <div style={{ marginTop: 12, color: '#10b981', fontSize: 12 }}>
+                  ✓ Ready to publish
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Right: Form */}
+        {/* Right column: Forms */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Admin Fields */}
+
+          {/* Listing Details */}
           <div className="card">
             <h3 style={{ marginTop: 0 }}>Listing Details</h3>
             <div className="form-row">
               <div className="form-group">
-                <label>Title</label>
+                <label>Title <span style={{ color: '#ef4444' }}>*</span></label>
                 <input
                   type="text"
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
-                  placeholder={form.aiSuggestedName || 'Enter title...'}
+                  placeholder={form.aiSuggestedName || 'Enter listing title...'}
+                  style={{ borderColor: !form.name && !form.aiSuggestedName ? '#ef444466' : undefined }}
                 />
+                {!form.name && form.aiSuggestedName && (
+                  <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>
+                    AI suggestion: <button
+                      style={{ background: 'none', border: 'none', color: '#d4af37', cursor: 'pointer', fontSize: 12, padding: 0 }}
+                      onClick={() => setForm(f => ({ ...f, name: f.aiSuggestedName }))}
+                    >Use "{form.aiSuggestedName}"</button>
+                  </div>
+                )}
               </div>
               <div className="form-group">
-                <label>Brand / Seller</label>
+                <label>Brand / Seller <span style={{ color: '#888', fontSize: 11 }}>(optional)</span></label>
                 <input type="text" value={form.brand} onChange={e => setForm({ ...form, brand: e.target.value })} />
               </div>
             </div>
+
             <div className="form-row">
               <div className="form-group">
-                <label>Price (AED)</label>
-                <input type="number" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} placeholder="0" />
+                <label>Price (AED) <span style={{ color: '#ef4444' }}>*</span></label>
+                <input
+                  type="number"
+                  value={form.price}
+                  onChange={e => setForm({ ...form, price: e.target.value })}
+                  placeholder="0"
+                  style={{ borderColor: !form.price ? '#ef444466' : undefined }}
+                />
               </div>
               <div className="form-group">
-                <label>Category</label>
+                <label>Category <span style={{ color: '#ef4444' }}>*</span></label>
                 <select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
                   {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
             </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label>Colors <span style={{ color: '#ef4444' }}>*</span></label>
+                <input
+                  type="text"
+                  value={form.colors}
+                  onChange={e => setForm({ ...form, colors: e.target.value })}
+                  placeholder="Black, Navy…"
+                  style={{ borderColor: !form.colors ? '#ef444466' : undefined }}
+                />
+                {form.aiColor && form.aiColor !== 'Unknown' && !form.colors && (
+                  <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>
+                    AI suggestion: <button
+                      style={{ background: 'none', border: 'none', color: '#d4af37', cursor: 'pointer', fontSize: 12, padding: 0 }}
+                      onClick={() => setForm(f => ({ ...f, colors: f.aiColor }))}
+                    >Use "{form.aiColor}"</button>
+                  </div>
+                )}
+                {(!form.aiColor || form.aiColor === 'Unknown') && (
+                  <div style={{ fontSize: 12, color: '#f59e0b', marginTop: 4 }}>⚠ Color could not be detected — please enter manually</div>
+                )}
+              </div>
+              <div className="form-group">
+                <label>Style</label>
+                <input type="text" value={form.style} onChange={e => setForm({ ...form, style: e.target.value })} />
+              </div>
+            </div>
+
             <div className="form-row">
               <div className="form-group">
                 <label>Material</label>
@@ -274,34 +494,26 @@ export default function DraftDetail() {
                 <input type="text" value={form.fabric} onChange={e => setForm({ ...form, fabric: e.target.value })} />
               </div>
             </div>
-            <div className="form-row">
-              <div className="form-group">
-                <label>Style</label>
-                <input type="text" value={form.style} onChange={e => setForm({ ...form, style: e.target.value })} />
-              </div>
-              <div className="form-group">
-                <label>Colors (comma-separated)</label>
-                <input type="text" value={form.colors} onChange={e => setForm({ ...form, colors: e.target.value })} placeholder="Black, Navy" />
-              </div>
-            </div>
+
             <div className="form-group">
               <label>Admin Notes</label>
               <textarea value={form.adminNotes} onChange={e => setForm({ ...form, adminNotes: e.target.value })} rows={2} />
             </div>
           </div>
 
-          {/* AI Tags */}
+          {/* AI Suggested Tags */}
           {isProcessed && (
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>AI Suggested Tags <span style={{ fontSize: 13, color: '#888', fontWeight: 400 }}>(editable)</span></h3>
+              <h3 style={{ marginTop: 0 }}>AI Suggested Tags <span style={{ fontSize: 13, color: '#888', fontWeight: 400 }}>(all editable)</span></h3>
               <div className="form-row">
                 <div className="form-group">
-                  <label>AI Name</label>
+                  <label>AI Suggested Title</label>
                   <input type="text" value={form.aiSuggestedName} onChange={e => setForm({ ...form, aiSuggestedName: e.target.value })} />
                 </div>
                 <div className="form-group">
-                  <label>Color</label>
-                  <input type="text" value={form.aiColor} onChange={e => setForm({ ...form, aiColor: e.target.value })} />
+                  <label>Detected Color {flags.flagColorLowConfidence && <span style={{ color: '#f59e0b', fontSize: 11 }}>⚠ low confidence</span>}</label>
+                  <input type="text" value={form.aiColor} onChange={e => setForm({ ...form, aiColor: e.target.value })}
+                    style={{ borderColor: flags.flagColorLowConfidence ? '#f59e0b66' : undefined }} />
                 </div>
               </div>
               <div className="form-row">
@@ -355,11 +567,25 @@ export default function DraftDetail() {
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <button className="btn btn-primary" onClick={handleSave} disabled={saveMutation.isPending}>
               {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
             </button>
-            {saveMsg && <span style={{ color: '#10b981', alignSelf: 'center' }}>{saveMsg}</span>}
+            {saveMsg && <span style={{ color: '#10b981' }}>{saveMsg}</span>}
+            {canPublish && (
+              <button
+                className="btn btn-primary"
+                disabled={!requiredChecksComplete || publishMutation.isPending}
+                title={!requiredChecksComplete ? 'Complete the review checklist first' : ''}
+                onClick={() => {
+                  setPublishError('');
+                  if (confirm('Publish this as a live listing on the app?')) publishMutation.mutate();
+                }}
+                style={{ marginLeft: 'auto', background: requiredChecksComplete ? undefined : '#333', color: requiredChecksComplete ? undefined : '#666' }}
+              >
+                {publishMutation.isPending ? 'Publishing...' : '🚀 Publish Live'}
+              </button>
+            )}
           </div>
         </div>
       </div>

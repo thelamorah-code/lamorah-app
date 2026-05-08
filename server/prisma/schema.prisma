@@ -411,6 +411,15 @@ model AbayaDraft {
   colors              String[]    @default([])
   adminNotes          String?
 
+  flagPhoneOverlay        Boolean  @default(false)
+  flagPriceOverlay        Boolean  @default(false)
+  flagLowQuality          Boolean  @default(false)
+  flagClutteredBackground Boolean  @default(false)
+  flagFaceVisible         Boolean  @default(false)
+  flagColorLowConfidence  Boolean  @default(false)
+  flagMissingPrice        Boolean  @default(false)
+  flagMissingSeller       Boolean  @default(false)
+
   aiError             String?
   retryCount          Int         @default(0)
 

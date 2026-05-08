@@ -122,19 +122,27 @@ router.get('/drafts/:id', async (req: AuthRequest, res: Response) => {
   }
 });
 
-// PATCH /drafts/:id — edit admin fields
+// PATCH /drafts/:id — edit admin fields + quality flags
 router.patch('/drafts/:id', async (req: AuthRequest, res: Response) => {
   try {
-    const allowed = [
+    const textFields = [
       'name', 'price', 'category', 'brand', 'material', 'fabric',
       'style', 'colors', 'adminNotes', 'status',
       'aiSuggestedName', 'aiColor', 'aiFabric', 'aiStyle', 'aiCut',
       'aiSleeveType', 'aiOccasion', 'aiEmbroideryLevel', 'aiOpenClosed',
       'aiLuxuryLevel', 'aiDescription', 'aiCategory',
     ];
+    const flagFields = [
+      'flagPhoneOverlay', 'flagPriceOverlay', 'flagLowQuality',
+      'flagClutteredBackground', 'flagFaceVisible', 'flagColorLowConfidence',
+      'flagMissingPrice', 'flagMissingSeller',
+    ];
     const data: any = {};
-    for (const key of allowed) {
+    for (const key of textFields) {
       if (req.body[key] !== undefined) data[key] = req.body[key];
+    }
+    for (const key of flagFields) {
+      if (req.body[key] !== undefined) data[key] = Boolean(req.body[key]);
     }
     if (data.price !== undefined) data.price = parseFloat(data.price);
 
@@ -179,6 +187,14 @@ router.post('/drafts/:id/process', async (req: AuthRequest, res: Response) => {
           aiLuxuryLevel: tags.luxuryLevel,
           aiDescription: tags.description,
           aiCategory: tags.suggestedCategory,
+          flagPhoneOverlay: tags.qualityFlags.flagPhoneOverlay,
+          flagPriceOverlay: tags.qualityFlags.flagPriceOverlay,
+          flagLowQuality: tags.qualityFlags.flagLowQuality,
+          flagClutteredBackground: tags.qualityFlags.flagClutteredBackground,
+          flagFaceVisible: tags.qualityFlags.flagFaceVisible,
+          flagColorLowConfidence: tags.qualityFlags.flagColorLowConfidence,
+          flagMissingPrice: tags.qualityFlags.flagMissingPrice,
+          flagMissingSeller: tags.qualityFlags.flagMissingSeller,
           aiError: null,
         },
       });
@@ -234,6 +250,14 @@ router.post('/batches/:batchId/process-all', async (req: AuthRequest, res: Respo
             aiLuxuryLevel: tags.luxuryLevel,
             aiDescription: tags.description,
             aiCategory: tags.suggestedCategory,
+            flagPhoneOverlay: tags.qualityFlags.flagPhoneOverlay,
+            flagPriceOverlay: tags.qualityFlags.flagPriceOverlay,
+            flagLowQuality: tags.qualityFlags.flagLowQuality,
+            flagClutteredBackground: tags.qualityFlags.flagClutteredBackground,
+            flagFaceVisible: tags.qualityFlags.flagFaceVisible,
+            flagColorLowConfidence: tags.qualityFlags.flagColorLowConfidence,
+            flagMissingPrice: tags.qualityFlags.flagMissingPrice,
+            flagMissingSeller: tags.qualityFlags.flagMissingSeller,
             aiError: null,
           },
         });
