@@ -312,14 +312,14 @@ router.post('/drafts/:id/approve-image', async (req: AuthRequest, res: Response)
   }
 });
 
-// POST /drafts/:id/retry — retry failed draft
+// POST /drafts/:id/retry — reset failed draft back to uploaded so it can be re-processed
 router.post('/drafts/:id/retry', async (req: AuthRequest, res: Response) => {
   try {
-    await prisma.abayaDraft.update({
+    const draft = await prisma.abayaDraft.update({
       where: { id: req.params.id },
       data: { status: 'uploaded', aiError: null },
     });
-    res.json({ message: 'Draft reset to uploaded. Trigger process to retry.' });
+    res.json(draft);
   } catch (err) {
     res.status(500).json({ error: 'Failed to retry draft' });
   }

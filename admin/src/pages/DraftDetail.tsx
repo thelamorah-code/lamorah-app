@@ -260,6 +260,25 @@ export default function DraftDetail() {
         </div>
       )}
 
+      {/* Storage info strip */}
+      {draft.originalImagePath && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', background: '#0a0a0a', border: '1px solid #1a1a1a', borderRadius: 8, marginBottom: 16, fontSize: 12 }}>
+          {draft.originalImagePath.startsWith('https://res.cloudinary.com') ? (
+            <><span style={{ color: '#10b981' }}>☁ Cloudinary</span><span style={{ color: '#444' }}>|</span><span style={{ color: '#666' }}>Original stored permanently in cloud</span></>
+          ) : (
+            <><span style={{ color: '#f59e0b' }}>💾 Local storage</span><span style={{ color: '#444' }}>|</span><span style={{ color: '#666' }}>Image stored on server — configure Cloudinary for persistent cloud storage</span></>
+          )}
+          {draft.aiImagePath && (
+            <><span style={{ color: '#444' }}>|</span>
+            {draft.aiImagePath.startsWith('https://res.cloudinary.com')
+              ? <span style={{ color: '#10b981' }}>AI image ☁ cloud</span>
+              : <span style={{ color: '#888' }}>AI image 💾 local</span>
+            }</>
+          )}
+          <span style={{ color: '#444', marginLeft: 'auto' }}>Mode: <span style={{ color: '#d4af37' }}>{MODES.find(m => m.id === enhancementMode)?.icon} {MODES.find(m => m.id === enhancementMode)?.label}</span></span>
+        </div>
+      )}
+
       {/* Quality Flags Banner */}
       {isProcessed && activeFlags.length > 0 && (
         <div style={{ background: '#1a1200', border: '1px solid #f59e0b44', borderRadius: 8, padding: 16, marginBottom: 20 }}>
