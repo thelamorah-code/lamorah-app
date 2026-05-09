@@ -52,18 +52,26 @@ router.post('/images', upload.array('images', 50), async (req: AuthRequest, res:
       ? req.body.defaultEnhancementMode
       : 'clean_product_image';
 
+    // Upload originals to Cloudinary (if enabled), fall back to local paths
     const drafts = await Promise.all(
-      files.map(file =>
-        prisma.abayaDraft.create({
+      files.map(async file => {
+        const localPath = file.path;
+        let originalImagePath = `/uploads/${file.filename}`;
+        try {
+          originalImagePath = await storageService.uploadToCloud(localPath, 'originals');
+        } catch (uploadErr: any) {
+          console.warn('[bulk-upload] Cloudinary upload failed, using local path:', uploadErr.message);
+        }
+        return prisma.abayaDraft.create({
           data: {
             batchId: batch.id,
             uploadedBy: adminId,
             status: 'uploaded',
-            originalImagePath: `/uploads/${file.filename}`,
+            originalImagePath,
             enhancementMode: defaultMode as any,
           },
-        })
-      )
+        });
+      })
     );
 
     res.json({ batch, drafts });

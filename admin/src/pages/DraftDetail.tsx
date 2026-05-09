@@ -329,52 +329,127 @@ export default function DraftDetail() {
             </div>
           </div>
 
-          {/* Images */}
-          <div className="card">
-            <h3 style={{ marginTop: 0, marginBottom: 16 }}>Images</h3>
+          {/* Images — side-by-side comparison */}
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div style={{ padding: '14px 16px 10px', borderBottom: '1px solid #1a1a1a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: 15 }}>Image Comparison</h3>
+              {isProcessed && (
+                <button
+                  className="btn btn-secondary btn-small"
+                  onClick={() => {
+                    if (confirm('Re-run AI enhancement on this draft? The current AI image will be replaced.')) {
+                      processMutation.mutate();
+                    }
+                  }}
+                  disabled={processMutation.isPending}
+                  style={{ fontSize: 12 }}
+                >
+                  {processMutation.isPending ? 'Processing…' : '↻ Regenerate AI'}
+                </button>
+              )}
+            </div>
 
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ color: '#888', fontSize: 12, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>Original</div>
+            {/* Side-by-side grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0 }}>
+
+              {/* Original */}
               <div
                 style={{
-                  border: chosenImage === 'original' ? '2px solid #d4af37' : '2px solid #333',
-                  borderRadius: 8, overflow: 'hidden', cursor: 'pointer', position: 'relative',
+                  cursor: 'pointer', position: 'relative',
+                  borderRight: '1px solid #1a1a1a',
+                  outline: chosenImage === 'original' ? '3px solid #d4af37' : 'none',
+                  outlineOffset: -3,
                 }}
                 onClick={() => handleChooseImage('original')}
+                title="Click to select original as approved image"
               >
-                <img src={draft.originalImagePath} alt="Original" style={{ width: '100%', display: 'block' }}
-                  onError={e => { (e.target as HTMLImageElement).style.opacity = '0.2'; }} />
-                {chosenImage === 'original' && (
-                  <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: '#d4af37cc', color: '#000', fontSize: 12, fontWeight: 700, textAlign: 'center', padding: 5 }}>
-                    ✓ SELECTED
+                <div style={{
+                  position: 'absolute', top: 6, left: 6, zIndex: 2,
+                  background: chosenImage === 'original' ? '#d4af37' : 'rgba(0,0,0,0.65)',
+                  color: chosenImage === 'original' ? '#000' : '#888',
+                  fontSize: 10, fontWeight: 700, padding: '3px 8px', borderRadius: 10,
+                  textTransform: 'uppercase', letterSpacing: 0.8,
+                }}>
+                  {chosenImage === 'original' ? '✓ Selected' : 'Original'}
+                </div>
+                <img
+                  src={draft.originalImagePath}
+                  alt="Original"
+                  style={{ width: '100%', aspectRatio: '3/4', objectFit: 'cover', display: 'block' }}
+                  onError={e => { (e.target as HTMLImageElement).style.opacity = '0.15'; }}
+                />
+              </div>
+
+              {/* AI Enhanced */}
+              <div style={{ position: 'relative' }}>
+                {draft.aiImagePath ? (
+                  <div
+                    style={{
+                      cursor: 'pointer', height: '100%',
+                      outline: chosenImage === 'ai' ? '3px solid #d4af37' : 'none',
+                      outlineOffset: -3,
+                    }}
+                    onClick={() => handleChooseImage('ai')}
+                    title="Click to select AI image as approved image"
+                  >
+                    <div style={{
+                      position: 'absolute', top: 6, left: 6, zIndex: 2,
+                      background: chosenImage === 'ai' ? '#d4af37' : 'rgba(0,0,0,0.65)',
+                      color: chosenImage === 'ai' ? '#000' : '#d4af37',
+                      fontSize: 10, fontWeight: 700, padding: '3px 8px', borderRadius: 10,
+                      textTransform: 'uppercase', letterSpacing: 0.8,
+                    }}>
+                      {chosenImage === 'ai' ? '✓ Selected' : '✨ AI Enhanced'}
+                    </div>
+                    <img
+                      src={draft.aiImagePath}
+                      alt="AI Enhanced"
+                      style={{ width: '100%', aspectRatio: '3/4', objectFit: 'cover', display: 'block' }}
+                    />
+                  </div>
+                ) : processMutation.isPending ? (
+                  <div style={{ aspectRatio: '3/4', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0a0a0a', color: '#d4af37', gap: 10 }}>
+                    <div style={{ fontSize: 28 }}>⚡</div>
+                    <div style={{ fontSize: 12, color: '#888', textAlign: 'center', padding: '0 12px' }}>
+                      AI processing…<br />this takes ~15s
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ aspectRatio: '3/4', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0a0a0a', color: '#555', gap: 8 }}>
+                    <div style={{ fontSize: 24 }}>✨</div>
+                    <div style={{ fontSize: 11, textAlign: 'center', padding: '0 12px', lineHeight: 1.6 }}>
+                      No AI image yet.<br />Run AI to enhance.
+                    </div>
                   </div>
                 )}
               </div>
             </div>
 
+            {/* Select buttons below */}
             {draft.aiImagePath && (
-              <div>
-                <div style={{ color: '#888', fontSize: 12, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>AI Enhanced</div>
-                <div
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid #1a1a1a' }}>
+                <button
+                  onClick={() => handleChooseImage('original')}
                   style={{
-                    border: chosenImage === 'ai' ? '2px solid #d4af37' : '2px solid #333',
-                    borderRadius: 8, overflow: 'hidden', cursor: 'pointer', position: 'relative',
+                    padding: '10px 0', border: 'none', borderRight: '1px solid #1a1a1a',
+                    background: chosenImage === 'original' ? '#d4af3722' : 'transparent',
+                    color: chosenImage === 'original' ? '#d4af37' : '#666',
+                    fontSize: 12, fontWeight: 600, cursor: 'pointer',
                   }}
-                  onClick={() => handleChooseImage('ai')}
                 >
-                  <img src={draft.aiImagePath} alt="AI Enhanced" style={{ width: '100%', display: 'block' }} />
-                  {chosenImage === 'ai' && (
-                    <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: '#d4af37cc', color: '#000', fontSize: 12, fontWeight: 700, textAlign: 'center', padding: 5 }}>
-                      ✓ SELECTED
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {!draft.aiImagePath && isProcessed && (
-              <div style={{ color: '#888', fontSize: 13, textAlign: 'center', padding: 12, border: '1px dashed #333', borderRadius: 8 }}>
-                No AI enhanced image
+                  {chosenImage === 'original' ? '✓ Using Original' : 'Use Original'}
+                </button>
+                <button
+                  onClick={() => handleChooseImage('ai')}
+                  style={{
+                    padding: '10px 0', border: 'none',
+                    background: chosenImage === 'ai' ? '#d4af3722' : 'transparent',
+                    color: chosenImage === 'ai' ? '#d4af37' : '#666',
+                    fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                  }}
+                >
+                  {chosenImage === 'ai' ? '✓ Using AI Image' : 'Use AI Image'}
+                </button>
               </div>
             )}
           </div>
