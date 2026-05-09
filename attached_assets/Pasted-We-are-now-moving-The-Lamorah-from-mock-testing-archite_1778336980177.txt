@@ -1,0 +1,120 @@
+We are now moving The Lamorah from mock/testing architecture into real private pre-launch infrastructure.
+
+Important:
+We are NOT publicly launching yet.
+We are building the real operational system privately first so we can test with real abaya uploads and real workflows before launch.
+
+Next phase priorities:
+
+1. Real cloud image storage
+2. Real AI image enhancement (only Clean Product Image mode first)
+3. Real bulk upload processing
+4. Real tagging/recommendation preparation
+5. Stable admin review workflow
+
+Please implement the following carefully:
+
+PHASE 1 — CLOUD IMAGE STORAGE
+
+Replace local-only image dependency with a storage abstraction that supports Cloudinary.
+
+Requirements:
+
+* Keep current local upload flow working temporarily
+* Add Cloudinary integration support inside storageService.ts
+* All new uploads and AI-generated images must go through storageService.ts
+* Preserve originals forever
+* AI image stored separately
+* Support image URLs, transformations, and future CDN delivery
+* Do not break existing live abayas
+
+PHASE 2 — REAL AI IMAGE ENHANCEMENT (ONLY CLEAN PRODUCT IMAGE MODE)
+
+We are now ready to connect ONE real AI enhancement workflow only:
+
+Mode:
+Clean Product Image
+
+Goal:
+Transform messy seller uploads into clean luxury ecommerce images while preserving the exact abaya.
+
+Requirements:
+
+* Remove phone numbers
+* Remove WhatsApp overlays
+* Remove seller text/stickers/prices
+* Clean background
+* Improve lighting and image quality
+* Keep exact abaya design, sleeves, embroidery, fabric, shape, and color
+* No model generation yet
+* No face generation
+* No lifestyle generation yet
+* Preserve modesty and realism
+
+Important:
+The AI must enhance presentation, not redesign the abaya.
+
+Please integrate a real image AI service suitable for:
+
+* cleanup
+* inpainting
+* background refinement
+* luxury ecommerce presentation
+
+Keep all enhancement logic isolated inside aiImageEnhanceService.ts so we can improve models later without changing admin flow.
+
+PHASE 3 — DRAFT REVIEW IMPROVEMENTS
+
+Improve DraftDetail review page:
+
+* Show original image vs AI-enhanced image side by side
+* Add warning badges:
+  phone number detected
+  text overlay detected
+  low confidence color
+  low image quality
+  cluttered background
+* Add approve/reject/regenerate actions
+* Publishing must still require admin approval
+
+PHASE 4 — TAGGING REFINEMENT
+
+Improve AI tag quality:
+
+* Safer color detection
+* Better luxury title generation
+* Better category suggestions
+* Use conservative defaults when uncertain
+
+Luxury title examples:
+
+* Elegant Black Chiffon Abaya
+* Classic Open Abaya with Embroidered Sleeves
+* Luxury Everyday Crepe Abaya
+
+Avoid awkward AI names.
+
+PHASE 5 — SAFETY
+
+Do not:
+
+* touch mobile app screens
+* touch payment/auth/checkout
+* auto-publish anything
+* connect lifestyle/faceless model generation yet
+
+After implementation:
+
+* test uploading real WhatsApp seller images
+* process them through AI cleanup
+* verify overlays are removed
+* verify abaya details remain accurate
+* verify draft review workflow works correctly
+
+Before making changes:
+show me:
+
+1. Which real AI/image service you recommend using first
+2. Estimated API/image processing cost
+3. Which files will change
+4. Any technical risks
