@@ -226,36 +226,46 @@ async function runProcessingPipeline(draftId: string): Promise<any> {
 
   if (embeddingService.isConfigured()) {
     console.log('[pipeline] → embedding (Replicate CLIP)');
-    // Embed the enhanced image (or original for original_only)
-    imageEmbedding = await embeddingService.getEmbedding(aiImagePath);
+    try {
+      // Embed the enhanced image (or original for original_only)
+      imageEmbedding = await embeddingService.getEmbedding(aiImagePath);
 
-    await prisma.abayaDraft.update({
-      where: { id: draftId },
-      data: { status: 'duplicate_check', imageEmbedding: imageEmbedding as any },
-    });
+      await prisma.abayaDraft.update({
+        where: { id: draftId },
+        data: { status: 'duplicate_check', imageEmbedding: imageEmbedding as any },
+      });
 
-    // ── PHASE 3: Duplicate detection ──────────────────────────────
-    console.log('[pipeline] → duplicate_check');
-    const dupeResult = await duplicateDetectionService.findDuplicates(imageEmbedding, draftId);
+      // ── PHASE 3: Duplicate detection ────────────────────────────
+      console.log('[pipeline] → duplicate_check');
+      const dupeResult = await duplicateDetectionService.findDuplicates(imageEmbedding, draftId);
 
-    await prisma.abayaDraft.update({
-      where: { id: draftId },
-      data: {
-        duplicateType:         dupeResult.type,
-        duplicateScore:        dupeResult.score,
-        possibleDuplicateOfId: dupeResult.matchId,
-        duplicateMatchSource:  dupeResult.matchSource,
-        duplicateMatchName:    dupeResult.matchName,
-      },
-    });
+      await prisma.abayaDraft.update({
+        where: { id: draftId },
+        data: {
+          duplicateType:         dupeResult.type,
+          duplicateScore:        dupeResult.score,
+          possibleDuplicateOfId: dupeResult.matchId,
+          duplicateMatchSource:  dupeResult.matchSource,
+          duplicateMatchName:    dupeResult.matchName,
+        },
+      });
+    } catch (embErr: any) {
+      // Billing not yet active — skip embedding, continue to tagging and needs_review
+      if (embErr.isBillingError) {
+        console.warn('[pipeline] → embedding SKIPPED (Replicate billing not active yet)');
+        await prisma.abayaDraft.update({
+          where: { id: draftId },
+          data: { aiError: embErr.message },
+        });
+      } else {
+        throw embErr; // real Replicate error — propagate
+      }
+    }
   } else {
     console.log('[pipeline] → embedding SKIPPED (REPLICATE_API_TOKEN not configured)');
     await prisma.abayaDraft.update({
       where: { id: draftId },
-      data: {
-        status: 'needs_review',
-        aiError: 'Embedding skipped: REPLICATE_API_TOKEN not configured. Duplicate detection unavailable.',
-      },
+      data: { aiError: 'Embedding skipped: REPLICATE_API_TOKEN not configured. Duplicate detection unavailable.' },
     });
   }
 

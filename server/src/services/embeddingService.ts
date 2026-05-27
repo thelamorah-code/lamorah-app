@@ -65,6 +65,12 @@ export const embeddingService = {
 
     if (!createRes.ok) {
       const body = await createRes.text();
+      if (createRes.status === 402) {
+        // Billing not yet active — treat like unconfigured; caller skips embedding gracefully
+        const err = new Error(`Replicate billing required: add credits at https://replicate.com/account/billing then retry. (HTTP 402)`);
+        (err as any).isBillingError = true;
+        throw err;
+      }
       throw new Error(`Replicate prediction create failed ${createRes.status}: ${body.slice(0, 300)}`);
     }
 

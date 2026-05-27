@@ -67,7 +67,7 @@ async function main() {
   const form = new FormData();
   form.append('images', imgBuf, { filename: 'test-abaya.jpg', contentType: 'image/jpeg' });
   form.append('label', `Pipeline-Test-${Date.now()}`);
-  form.append('defaultEnhancementMode', 'original_only');
+  form.append('defaultEnhancementMode', 'clean_product_image');
 
   const ur = await fetch(`${BASE}/images`, {
     method: 'POST',
