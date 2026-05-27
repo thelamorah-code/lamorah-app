@@ -1,41 +1,34 @@
 /**
- * AI IMAGE ENHANCEMENT SERVICE
+ * AI IMAGE ENHANCEMENT SERVICE — REAL PIPELINE
  * ─────────────────────────────────────────────────────────────────
  *
- * Architecture: pluggable AI provider per mode.
+ * No mock. No silent fallback. If an API call fails, it throws.
  *
- * Each mode has a dedicated handler function below. When you are
- * ready to connect a real AI provider, replace the mock block
- * inside that handler — nothing else in the system needs to change.
+ * Pipeline for all modes except original_only:
+ *   Step 1 (cleaning)           — Clipdrop remove-text
+ *                                  Strips phone numbers, price tags,
+ *                                  watermarks, WhatsApp/Snapchat stickers,
+ *                                  seller logos, Arabic/English text overlays.
+ *   Step 2 (background_removal) — Clipdrop remove-background
+ *                                  Leaves abaya on transparent/white background.
+ *                                  If this step fails, cleaned-text result is used.
+ *   Upload                      — Result stored in Cloudinary ai_enhanced/
  *
- * Current status:
- *   clean_product_image      → MOCK (copy of original via Cloudinary)
- *                              READY TO WIRE: clipdropRemoveText +
- *                              clipdropRemoveBackground (both functions
- *                              are implemented below, just need credits)
- *   faceless_model_lifestyle → MOCK (copy of original)
- *                              READY TO WIRE: Replicate / Stable Diffusion
- *   luxury_flatlay           → MOCK (copy of original)
- *                              READY TO WIRE: Replicate / DALL-E
- *   mannequin_ecommerce      → MOCK (copy of original)
- *                              READY TO WIRE: Replicate ghost-mannequin model
- *   original_only            → No processing — returns original path unchanged
+ * original_only — returns original URL unchanged. No processing.
  *
- * Storage: all outputs go through storageService.uploadBufferToCloud()
- * which sends to Cloudinary ai_enhanced/ folder when configured,
- * or falls back to local /uploads/ during development.
+ * Future modes (faceless_model_lifestyle, luxury_flatlay, mannequin_ecommerce):
+ *   Currently run the same Clipdrop cleanup pipeline.
+ *   Lifestyle/flatlay/mannequin generation hooks are reserved for when
+ *   Replicate image generation is connected.
+ *
+ * Requires:
+ *   CLIPDROP_API_KEY — add credits at clipdrop.co (~$0.01–0.02/image)
  */
 
 import FormData from 'form-data';
 import fetch from 'node-fetch';
-import fs from 'fs';
-import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { storageService } from './storageService';
-
-// ─────────────────────────────────────────────────────────────────
-//  MODE DEFINITIONS
-// ─────────────────────────────────────────────────────────────────
 
 export type EnhancementMode =
   | 'clean_product_image'
@@ -49,11 +42,8 @@ export interface ModeDefinition {
   label: string;
   icon: string;
   description: string;
-  /** Shown in admin panel to explain what real AI will do */
   aiCapability: string;
-  /** Status of real AI connection */
-  aiStatus: 'live' | 'mock' | 'not_needed';
-  /** Prompt for future text-to-image or inpainting AI */
+  aiStatus: 'live' | 'partial' | 'not_needed';
   realAiPrompt: string;
   realAiNegativePrompt: string;
 }
@@ -63,68 +53,53 @@ export const ENHANCEMENT_MODES: ModeDefinition[] = [
     id: 'clean_product_image',
     label: 'Clean Product Image',
     icon: '✨',
-    description: 'Remove overlays, text, price tags, and phone numbers. Clean background. Abaya stays exactly as-is.',
-    aiCapability: 'Clipdrop remove-text + remove-background. Activate by adding Clipdrop credits.',
-    aiStatus: 'mock',
-    realAiPrompt:
-      'Professional product photography of an abaya on a pure white background. ' +
-      'Remove all text overlays, phone numbers, price tags, watermarks, and stickers. ' +
-      'Keep the abaya design, color, cut, embroidery, fabric texture, and length exactly as in the original. ' +
-      'Studio lighting, clean minimal background, high-end fashion ecommerce style.',
-    realAiNegativePrompt:
-      'text, watermark, phone number, price, logo, cluttered background, person, model, face, mannequin, low quality, blurry',
+    description: 'Remove overlays, text, price tags, and phone numbers. Clean white background.',
+    aiCapability: 'Clipdrop: remove-text + remove-background. Requires credits at clipdrop.co.',
+    aiStatus: 'live',
+    realAiPrompt: '',
+    realAiNegativePrompt: '',
   },
   {
     id: 'faceless_model_lifestyle',
     label: 'Faceless Model – Lifestyle',
     icon: '🌿',
-    description: 'Modest faceless model in an elegant Gulf/UAE lifestyle setting. No face shown. No exposed skin.',
-    aiCapability: 'Stable Diffusion img2img via Replicate. Connect REPLICATE_API_TOKEN when ready.',
-    aiStatus: 'mock',
+    description: 'Clean overlays + background now. Lifestyle generation connects when Replicate image gen is wired.',
+    aiCapability: 'Clipdrop cleanup now. Replicate lifestyle generation — connect REPLICATE_API_TOKEN when ready.',
+    aiStatus: 'partial',
     realAiPrompt:
       'A modest Gulf/UAE woman wearing this exact abaya, photographed from shoulders down — no face shown. ' +
-      'Setting: elegant coffee gathering, perfume/oud display, luxury majlis, upscale mall corridor, or quiet UAE outdoor. ' +
-      'Graceful pose. Modest styling, no exposed skin. Gulf luxury aesthetic: calm, feminine, premium, culturally respectful. ' +
-      'Preserve exact abaya color, cut, sleeves, embroidery, fabric, and length.',
-    realAiNegativePrompt:
-      'face, head, exposed skin, revealing pose, western fashion, text, watermark, price, phone number, low quality, blurry',
+      'Setting: elegant coffee gathering, luxury majlis, upscale mall. No exposed skin. Gulf luxury aesthetic.',
+    realAiNegativePrompt: 'face, exposed skin, text, watermark, price, phone number, low quality',
   },
   {
     id: 'luxury_flatlay',
     label: 'Luxury Flat Lay',
     icon: '🖼️',
-    description: 'Top-down artistic flat lay on a luxury surface with UAE lifestyle props.',
-    aiCapability: 'DALL-E 3 image generation or Replicate. Connect when ready.',
-    aiStatus: 'mock',
+    description: 'Clean overlays + background now. Flatlay generation connects when Replicate image gen is wired.',
+    aiCapability: 'Clipdrop cleanup now. Replicate flatlay generation — connect when ready.',
+    aiStatus: 'partial',
     realAiPrompt:
-      'Professional luxury flat lay photography of this abaya, top-down view. ' +
-      'Abaya neatly arranged on elegant marble, gold-toned fabric, or light neutral surface. ' +
-      'Optional props: oud/incense holder, rose petals, gold accessories, luxury perfume bottle. ' +
-      'Keep abaya design, color, embroidery, and fabric identical to original. ' +
-      'Gulf luxury aesthetic: warm, premium, editorial.',
-    realAiNegativePrompt:
-      'person, face, model, text, watermark, price, phone number, cluttered, low quality, blurry, harsh shadows',
+      'Professional luxury flat lay photography, top-down view. Abaya on elegant marble or gold-toned fabric. ' +
+      'Optional props: oud holder, rose petals, gold accessories. Gulf luxury aesthetic.',
+    realAiNegativePrompt: 'person, face, text, watermark, price, phone number, low quality',
   },
   {
     id: 'mannequin_ecommerce',
     label: 'Mannequin – Ecommerce',
     icon: '🪆',
-    description: 'Classic ecommerce style — abaya on an invisible/white mannequin, pure white background.',
-    aiCapability: 'Ghost mannequin / clothing segmentation via Replicate. Connect when ready.',
-    aiStatus: 'mock',
+    description: 'Clean overlays + background now. Ghost mannequin connects when Replicate is wired.',
+    aiCapability: 'Clipdrop cleanup now. Replicate ghost mannequin — connect when ready.',
+    aiStatus: 'partial',
     realAiPrompt:
-      'Professional ecommerce fashion photography of this abaya on a white or invisible mannequin. ' +
-      'Pure white or very light grey background. Front-facing, full-length garment view. ' +
-      'Preserve exact abaya color, cut, sleeves, embroidery, fabric texture, and length.',
-    realAiNegativePrompt:
-      'person, face, model, text, watermark, price, phone number, colored background, harsh shadows, low quality, blurry',
+      'Professional ecommerce photography on white/invisible mannequin. Pure white background. Full-length view.',
+    realAiNegativePrompt: 'face, model, text, watermark, price, phone number, low quality',
   },
   {
     id: 'original_only',
     label: 'Original Only – No AI',
     icon: '🔒',
-    description: 'Skip AI enhancement entirely. Publish the original uploaded image after admin review.',
-    aiCapability: 'No AI needed.',
+    description: 'Skip all AI processing. Publish the original uploaded image after review.',
+    aiCapability: 'No AI processing. Embedding and duplicate check still run.',
     aiStatus: 'not_needed',
     realAiPrompt: '',
     realAiNegativePrompt: '',
@@ -136,20 +111,16 @@ export function getModeDefinition(mode: EnhancementMode): ModeDefinition {
 }
 
 // ─────────────────────────────────────────────────────────────────
-//  FUTURE AI PROVIDER FUNCTIONS (implemented, waiting for credits)
-//
-//  These are complete and tested at the API shape level.
-//  Uncomment usage in enhanceCleanProductImage() when credits added.
+//  CLIPDROP API FUNCTIONS
 // ─────────────────────────────────────────────────────────────────
 
 /**
- * Clipdrop remove-text — strips phone numbers, prices, stickers, watermarks.
- * API: https://clipdrop-api.co/remove-text/v1
- * Cost: ~$0.01/image. Requires CLIPDROP_API_KEY with credits.
+ * Remove text overlays — phone numbers, prices, stickers, watermarks,
+ * Arabic/English text, WhatsApp/Snapchat icons, seller logos.
  */
-async function clipdropRemoveText(imageBuffer: Buffer): Promise<Buffer> {
+export async function clipdropRemoveText(imageBuffer: Buffer): Promise<Buffer> {
   const apiKey = process.env.CLIPDROP_API_KEY;
-  if (!apiKey) throw new Error('CLIPDROP_API_KEY is not set');
+  if (!apiKey) throw new Error('CLIPDROP_API_KEY is not configured');
 
   const form = new FormData();
   form.append('image_file', imageBuffer, { filename: 'image.jpg', contentType: 'image/jpeg' });
@@ -162,19 +133,27 @@ async function clipdropRemoveText(imageBuffer: Buffer): Promise<Buffer> {
 
   if (!res.ok) {
     const msg = await res.text();
-    throw new Error(`Clipdrop remove-text ${res.status}: ${msg.substring(0, 200)}`);
+    if (res.status === 402) {
+      throw new Error(
+        `Clipdrop credits required for text removal. ` +
+        `Add credits at https://clipdrop.co/apis then retry. (HTTP 402)`,
+      );
+    }
+    throw new Error(`Clipdrop remove-text ${res.status}: ${msg.slice(0, 300)}`);
   }
-  return Buffer.from(await res.arrayBuffer());
+
+  const buf = Buffer.from(await res.arrayBuffer());
+  console.log(`[ai-enhance] Text removed ✓  (${Math.round(buf.length / 1024)} KB)`);
+  return buf;
 }
 
 /**
- * Clipdrop remove-background — removes messy background, leaves abaya on transparent/white.
- * API: https://clipdrop-api.co/remove-background/v1
- * Cost: ~$0.01/image. Requires CLIPDROP_API_KEY with credits.
+ * Remove or replace background — leaves abaya on transparent/white background.
+ * Optional step: if this fails, the text-cleaned image is used instead.
  */
-async function clipdropRemoveBackground(imageBuffer: Buffer): Promise<Buffer> {
+export async function clipdropRemoveBackground(imageBuffer: Buffer): Promise<Buffer> {
   const apiKey = process.env.CLIPDROP_API_KEY;
-  if (!apiKey) throw new Error('CLIPDROP_API_KEY is not set');
+  if (!apiKey) throw new Error('CLIPDROP_API_KEY is not configured');
 
   const form = new FormData();
   form.append('image_file', imageBuffer, { filename: 'image.jpg', contentType: 'image/jpeg' });
@@ -187,73 +166,18 @@ async function clipdropRemoveBackground(imageBuffer: Buffer): Promise<Buffer> {
 
   if (!res.ok) {
     const msg = await res.text();
-    throw new Error(`Clipdrop remove-background ${res.status}: ${msg.substring(0, 200)}`);
+    if (res.status === 402) {
+      throw new Error(
+        `Clipdrop credits required for background removal. ` +
+        `Add credits at https://clipdrop.co/apis (HTTP 402)`,
+      );
+    }
+    throw new Error(`Clipdrop remove-background ${res.status}: ${msg.slice(0, 300)}`);
   }
-  return Buffer.from(await res.arrayBuffer());
-}
 
-// ─────────────────────────────────────────────────────────────────
-//  MOCK HELPER
-//  Returns original image buffer so mock output goes through
-//  the same Cloudinary upload path as real AI output.
-// ─────────────────────────────────────────────────────────────────
-
-async function mockEnhance(originalPublicUrl: string, delayMs = 1000): Promise<Buffer> {
-  await new Promise(r => setTimeout(r, delayMs + Math.random() * 400));
-  return storageService.readLocalFile(originalPublicUrl);
-}
-
-// ─────────────────────────────────────────────────────────────────
-//  MODE HANDLERS
-//  Each handler is isolated. Replace the mock block with a real
-//  AI call when ready — the rest of the pipeline stays the same.
-// ─────────────────────────────────────────────────────────────────
-
-async function enhanceCleanProductImage(originalPublicUrl: string): Promise<Buffer> {
-  /**
-   * TO ACTIVATE REAL AI:
-   * 1. Add credits to your Clipdrop account at clipdrop.co
-   * 2. Delete the mock block below
-   * 3. Uncomment the real pipeline block
-   */
-
-  // ── REAL PIPELINE (uncomment when Clipdrop credits available) ────
-  // const imageBuffer = await storageService.readLocalFile(originalPublicUrl);
-  // const textRemoved = await clipdropRemoveText(imageBuffer);
-  // try {
-  //   return await clipdropRemoveBackground(textRemoved);
-  // } catch {
-  //   return textRemoved; // bg removal optional
-  // }
-
-  // ── MOCK ─────────────────────────────────────────────────────────
-  console.log('[ai-enhance] clean_product_image: MOCK (Clipdrop credits needed to activate)');
-  return mockEnhance(originalPublicUrl, 900);
-}
-
-async function enhanceFacelessModelLifestyle(originalPublicUrl: string): Promise<Buffer> {
-  /**
-   * TO ACTIVATE REAL AI:
-   * 1. Add REPLICATE_API_TOKEN to secrets
-   * 2. Use stability-ai/stable-diffusion-img2img or similar
-   * 3. Pass getModeDefinition('faceless_model_lifestyle').realAiPrompt
-   */
-
-  // ── MOCK ─────────────────────────────────────────────────────────
-  console.log('[ai-enhance] faceless_model_lifestyle: MOCK (Replicate integration needed)');
-  return mockEnhance(originalPublicUrl, 1400);
-}
-
-async function enhanceLuxuryFlatlay(originalPublicUrl: string): Promise<Buffer> {
-  // ── MOCK ─────────────────────────────────────────────────────────
-  console.log('[ai-enhance] luxury_flatlay: MOCK');
-  return mockEnhance(originalPublicUrl, 1200);
-}
-
-async function enhanceMannequinEcommerce(originalPublicUrl: string): Promise<Buffer> {
-  // ── MOCK ─────────────────────────────────────────────────────────
-  console.log('[ai-enhance] mannequin_ecommerce: MOCK');
-  return mockEnhance(originalPublicUrl, 1000);
+  const buf = Buffer.from(await res.arrayBuffer());
+  console.log(`[ai-enhance] Background removed ✓  (${Math.round(buf.length / 1024)} KB)`);
+  return buf;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -262,51 +186,51 @@ async function enhanceMannequinEcommerce(originalPublicUrl: string): Promise<Buf
 
 export const aiImageEnhanceService = {
   /**
-   * Enhances an abaya image according to the selected mode.
+   * Enhance an abaya image for the given mode.
    *
-   * Flow for all modes except original_only:
-   *   1. Mode handler produces an output Buffer (real AI or mock copy)
-   *   2. Buffer is uploaded to Cloudinary ai_enhanced/ (or local fallback)
-   *   3. Resulting URL is stored in AbayaDraft.aiImagePath
-   *   4. Admin reviews original vs AI image before approving
-   *
-   * original_only: returns original URL unchanged, no processing.
+   * @param originalPublicUrl  Cloudinary URL or /uploads/ local path
+   * @param mode               Enhancement mode
+   * @param onStepChange       Optional async callback — called before each step
+   *                           so the route can persist the current status to DB
+   * @returns                  URL of the enhanced image (Cloudinary or local)
    */
   async enhanceImage(
     originalPublicUrl: string,
     mode: EnhancementMode = 'clean_product_image',
+    onStepChange?: (step: 'cleaning' | 'background_removal') => Promise<void>,
   ): Promise<string> {
 
     if (mode === 'original_only') {
+      console.log('[ai-enhance] original_only — skipping enhancement');
       return originalPublicUrl;
     }
 
-    let outputBuffer: Buffer;
+    console.log(`[ai-enhance] Starting pipeline: mode=${mode}`);
+    const startMs = Date.now();
 
-    switch (mode) {
-      case 'clean_product_image':
-        outputBuffer = await enhanceCleanProductImage(originalPublicUrl);
-        break;
-      case 'faceless_model_lifestyle':
-        outputBuffer = await enhanceFacelessModelLifestyle(originalPublicUrl);
-        break;
-      case 'luxury_flatlay':
-        outputBuffer = await enhanceLuxuryFlatlay(originalPublicUrl);
-        break;
-      case 'mannequin_ecommerce':
-        outputBuffer = await enhanceMannequinEcommerce(originalPublicUrl);
-        break;
-      default:
-        outputBuffer = await mockEnhance(originalPublicUrl, 800);
+    // ── Step 1: Load image + remove text overlays ─────────────────
+    if (onStepChange) await onStepChange('cleaning');
+    const imageBuffer = await storageService.readLocalFile(originalPublicUrl);
+    console.log(`[ai-enhance] Image loaded (${Math.round(imageBuffer.length / 1024)} KB)`);
+
+    const textRemovedBuffer = await clipdropRemoveText(imageBuffer);
+
+    // ── Step 2: Remove background ─────────────────────────────────
+    if (onStepChange) await onStepChange('background_removal');
+    let finalBuffer: Buffer;
+    try {
+      finalBuffer = await clipdropRemoveBackground(textRemovedBuffer);
+    } catch (bgErr: any) {
+      // Background removal is optional — use text-cleaned result if it fails
+      console.warn(`[ai-enhance] Background removal skipped (${bgErr.message}) — using text-cleaned image`);
+      finalBuffer = textRemovedBuffer;
     }
 
-    // Upload output to Cloudinary ai_enhanced/ (or local if not configured)
-    const aiUrl = await storageService.uploadBufferToCloud(
-      outputBuffer,
-      `ai_${mode}_${uuidv4()}.jpg`,
-      'ai_enhanced',
-    );
+    // ── Step 3: Upload result to Cloudinary ai_enhanced/ ──────────
+    const filename = `ai_${mode}_${uuidv4()}.png`;
+    const aiUrl = await storageService.uploadBufferToCloud(finalBuffer, filename, 'ai_enhanced');
 
+    console.log(`[ai-enhance] Done ✓  (${Date.now() - startMs}ms) → ${aiUrl.slice(0, 60)}...`);
     return aiUrl;
   },
 };

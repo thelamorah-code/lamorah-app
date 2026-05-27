@@ -1,0 +1,3 @@
+- [AI pipeline architecture](ai-pipeline-architecture.md) — real Clipdrop + Replicate CLIP pipeline; status flows cleaning→background_removal→embedding→duplicate_check→needs_review
+- [Duplicate detection design](duplicate-detection-design.md) — cosine similarity thresholds: exact≥0.97 blocks publish, similar≥0.88 warns; exact duplicates blocked at draftPublishService.publish()
+- [Replicate CLIP token](replicate-token.md) — REPLICATE_API_TOKEN not yet set; embeddingService.isConfigured() gracefully skips; adds aiError note; duplicate detection unavailable without it

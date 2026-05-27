@@ -13,12 +13,35 @@ const MODES = [
   { id: 'original_only',            icon: '🔒', label: 'Original Only – No AI',      desc: 'Skip AI enhancement entirely. Publish original image after review.' },
 ];
 
+const PROCESSING_STATUSES = ['cleaning', 'background_removal', 'embedding', 'duplicate_check', 'processing'];
+
+const STATUS_STEPS = [
+  { key: 'cleaning',          label: 'Removing text overlays',     icon: '🧹' },
+  { key: 'background_removal',label: 'Removing background',        icon: '✂️' },
+  { key: 'embedding',         label: 'Generating CLIP embedding',  icon: '🔬' },
+  { key: 'duplicate_check',   label: 'Checking for duplicates',    icon: '🔍' },
+];
+
 const statusColor = (s: string) => {
   const map: Record<string, string> = {
-    uploaded: '#888', processing: '#f59e0b', ai_ready: '#3b82f6',
-    needs_review: '#8b5cf6', approved: '#10b981', published: '#059669', failed: '#ef4444',
+    uploaded: '#888',
+    cleaning: '#f59e0b', background_removal: '#f59e0b',
+    embedding: '#3b82f6', duplicate_check: '#3b82f6',
+    processing: '#f59e0b', ai_ready: '#3b82f6',
+    needs_review: '#8b5cf6', approved: '#10b981',
+    published: '#059669', failed: '#ef4444',
   };
   return map[s] || '#888';
+};
+
+const statusLabel = (s: string) => {
+  const map: Record<string, string> = {
+    uploaded: 'Uploaded', cleaning: 'Removing Text', background_removal: 'Removing BG',
+    embedding: 'Embedding', duplicate_check: 'Dup. Check', processing: 'Processing',
+    ai_ready: 'AI Ready', needs_review: 'Needs Review',
+    approved: 'Approved', published: 'Published', failed: 'Failed',
+  };
+  return map[s] || s.replace(/_/g, ' ');
 };
 
 interface Flag { key: string; label: string; severity: 'error' | 'warn' }
@@ -61,6 +84,11 @@ export default function DraftDetail() {
     queryFn: async () => {
       const res = await api.get(`/admin/bulk-upload/drafts/${id}`);
       return res.data;
+    },
+    // Auto-poll every 2s while AI pipeline is running so admin sees live step updates
+    refetchInterval: (query) => {
+      const status = (query.state.data as any)?.status;
+      return status && PROCESSING_STATUSES.includes(status) ? 2000 : false;
     },
   });
 
@@ -149,11 +177,6 @@ export default function DraftDetail() {
     },
   });
 
-  const retryMutation = useMutation({
-    mutationFn: () => api.post(`/admin/bulk-upload/drafts/${id}/retry`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['draft', id] }),
-  });
-
   const handleSave = () => {
     const flagData: Record<string, boolean> = {};
     FLAGS.forEach(fl => { flagData[fl.key] = flags[fl.key] || false; });
@@ -202,7 +225,8 @@ export default function DraftDetail() {
   if (isLoading) return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>Loading...</div>;
   if (!draft) return <div style={{ padding: 40, textAlign: 'center', color: '#ef4444' }}>Draft not found</div>;
 
-  const isProcessed = !['uploaded', 'processing', 'failed'].includes(draft.status);
+  const isActivelyProcessing = PROCESSING_STATUSES.includes(draft.status);
+  const isProcessed = !['uploaded', ...PROCESSING_STATUSES, 'failed'].includes(draft.status);
   const canApprove = ['needs_review', 'ai_ready'].includes(draft.status);
   const canPublish = draft.status === 'approved';
 
@@ -215,20 +239,22 @@ export default function DraftDetail() {
           <span style={{
             padding: '4px 12px', borderRadius: 12, fontSize: 13, fontWeight: 600,
             background: `${statusColor(draft.status)}22`, color: statusColor(draft.status),
+            display: 'flex', alignItems: 'center', gap: 6,
           }}>
-            {draft.status.replace('_', ' ')}
+            {isActivelyProcessing && (
+              <span style={{ display: 'inline-block', animation: 'spin 1s linear infinite', fontSize: 12 }}>⟳</span>
+            )}
+            {statusLabel(draft.status)}
           </span>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          {draft.status === 'failed' && (
-            <button className="btn btn-secondary" onClick={() => retryMutation.mutate()} disabled={retryMutation.isPending}>
-              ↻ Reset & Retry
+          {(draft.status === 'uploaded' || draft.status === 'failed') && !isActivelyProcessing && (
+            <button className="btn btn-secondary" onClick={() => processMutation.mutate()} disabled={processMutation.isPending}>
+              {processMutation.isPending ? 'Starting...' : '⚡ Run AI Pipeline'}
             </button>
           )}
-          {draft.status === 'uploaded' && (
-            <button className="btn btn-secondary" onClick={() => processMutation.mutate()} disabled={processMutation.isPending}>
-              {processMutation.isPending ? 'Processing...' : '⚡ Run AI'}
-            </button>
+          {isActivelyProcessing && (
+            <span style={{ color: '#f59e0b', fontSize: 13, alignSelf: 'center' }}>AI processing — auto-refreshing…</span>
           )}
           {canApprove && (
             <button className="btn btn-secondary" onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending}>
@@ -276,6 +302,92 @@ export default function DraftDetail() {
             }</>
           )}
           <span style={{ color: '#444', marginLeft: 'auto' }}>Mode: <span style={{ color: '#d4af37' }}>{MODES.find(m => m.id === enhancementMode)?.icon} {MODES.find(m => m.id === enhancementMode)?.label}</span></span>
+        </div>
+      )}
+
+      {/* Processing Progress Steps */}
+      {isActivelyProcessing && (
+        <div style={{ background: '#0a0800', border: '1px solid #f59e0b33', borderRadius: 8, padding: 16, marginBottom: 16 }}>
+          <div style={{ fontWeight: 600, color: '#f59e0b', fontSize: 13, marginBottom: 12 }}>
+            ⟳ AI Pipeline Running — please wait
+          </div>
+          <div style={{ display: 'flex', gap: 0 }}>
+            {STATUS_STEPS.map((step, i) => {
+              const stepIndex = STATUS_STEPS.findIndex(s => s.key === draft.status);
+              const currentIndex = stepIndex === -1 ? -1 : stepIndex;
+              const done = i < currentIndex;
+              const active = i === currentIndex;
+              return (
+                <div key={step.key} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, position: 'relative' }}>
+                  {i > 0 && (
+                    <div style={{ position: 'absolute', left: 0, top: 12, width: '50%', height: 2, background: done || active ? '#f59e0b' : '#222' }} />
+                  )}
+                  {i < STATUS_STEPS.length - 1 && (
+                    <div style={{ position: 'absolute', right: 0, top: 12, width: '50%', height: 2, background: done ? '#f59e0b' : '#222' }} />
+                  )}
+                  <div style={{
+                    width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, zIndex: 1,
+                    background: done ? '#f59e0b' : active ? '#f59e0b22' : '#111',
+                    border: `2px solid ${done || active ? '#f59e0b' : '#333'}`,
+                    color: done ? '#000' : active ? '#f59e0b' : '#444',
+                  }}>
+                    {done ? '✓' : step.icon}
+                  </div>
+                  <div style={{ fontSize: 10, color: done ? '#f59e0b' : active ? '#fff' : '#444', textAlign: 'center', lineHeight: 1.3 }}>
+                    {step.label}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Duplicate / Similarity Warning Banner */}
+      {isProcessed && draft.duplicateType && draft.duplicateType !== 'none' && (
+        <div style={{
+          background: draft.duplicateType === 'exact' ? '#1a0000' : '#0f0a00',
+          border: `1px solid ${draft.duplicateType === 'exact' ? '#ef444466' : '#f59e0b66'}`,
+          borderRadius: 8, padding: '14px 16px', marginBottom: 16,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <span style={{ fontWeight: 700, fontSize: 14, color: draft.duplicateType === 'exact' ? '#ef4444' : '#f59e0b' }}>
+                {draft.duplicateType === 'exact' ? '✕ Exact Duplicate Detected' : '⚠ Similar Design Found'}
+              </span>
+              <span style={{ marginLeft: 10, fontSize: 12, color: '#666' }}>
+                Similarity: <strong style={{ color: '#ccc' }}>{draft.duplicateScore ? `${(draft.duplicateScore * 100).toFixed(1)}%` : '—'}</strong>
+              </span>
+            </div>
+            <span style={{ fontSize: 11, color: '#555', background: '#1a1a1a', padding: '3px 8px', borderRadius: 10 }}>
+              CLIP cosine similarity
+            </span>
+          </div>
+          {draft.duplicateMatchName && (
+            <div style={{ marginTop: 8, fontSize: 13, color: '#888' }}>
+              Closest match:{' '}
+              <strong style={{ color: '#ccc' }}>{draft.duplicateMatchName}</strong>
+              {draft.duplicateMatchSource === 'abaya' && (
+                <span style={{ color: '#555', marginLeft: 6 }}>(published abaya)</span>
+              )}
+              {draft.duplicateMatchSource === 'draft' && (
+                <span style={{ color: '#555', marginLeft: 6 }}>(existing draft)</span>
+              )}
+            </div>
+          )}
+          {draft.duplicateType === 'exact' && (
+            <div style={{ marginTop: 10, fontSize: 12, color: '#ef444499', borderTop: '1px solid #ef444422', paddingTop: 8 }}>
+              Publishing is blocked for exact duplicates. If this is intentional (e.g. different colorway), dismiss by clearing the duplicate flag below.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Embedding / Duplicate Check Skipped Note */}
+      {isProcessed && !draft.duplicateType && draft.aiError?.includes('REPLICATE_API_TOKEN') && (
+        <div style={{ background: '#0a0a0a', border: '1px solid #333', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#666' }}>
+          🔬 Duplicate check skipped — add <code style={{ color: '#d4af37' }}>REPLICATE_API_TOKEN</code> as a Replit secret to enable CLIP embeddings and similarity detection.
+          <a href="https://replicate.com/account/api-tokens" target="_blank" rel="noreferrer" style={{ color: '#3b82f6', marginLeft: 8 }}>Get a free token →</a>
         </div>
       )}
 

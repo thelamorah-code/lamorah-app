@@ -85,6 +85,7 @@ model Abaya {
   isMostLiked      Boolean          @default(false)
   isMostSaved      Boolean          @default(false)
   isMostGifted     Boolean          @default(false)
+  imageEmbedding   Json?            // CLIP 512-dim vector of primary image (set on publish)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   sizes            String[]         @default(["S", "M", "L", "XL"])
@@ -355,12 +356,17 @@ model EmailOtp {
 
 enum DraftStatus {
   uploaded
-  processing
-  ai_ready
+  cleaning
+  background_removal
+  embedding
+  duplicate_check
   needs_review
   approved
   published
   failed
+  // legacy values kept for DB compatibility
+  processing
+  ai_ready
 }
 
 enum EnhancementMode {
@@ -428,6 +434,13 @@ model AbayaDraft {
   flagColorLowConfidence  Boolean  @default(false)
   flagMissingPrice        Boolean  @default(false)
   flagMissingSeller       Boolean  @default(false)
+
+  imageEmbedding         Json?    // CLIP 512-dim feature vector (stored as number[])
+  duplicateScore         Float?   // 0.0–1.0 cosine similarity vs. best match
+  possibleDuplicateOfId  String?  // Abaya.id or AbayaDraft.id of closest match
+  duplicateType          String?  // "exact" | "similar" | "none"
+  duplicateMatchSource   String?  // "abaya" | "draft"
+  duplicateMatchName     String?  // display name of closest match
 
   aiError             String?
   retryCount          Int         @default(0)

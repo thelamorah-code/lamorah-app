@@ -32,6 +32,14 @@ function validateDraftForPublish(draft: any): PublishValidationError[] {
     errors.push({ field: 'image', message: 'An approved image is required before publishing' });
   }
 
+  // Block exact duplicates from being published
+  if (draft.duplicateType === 'exact') {
+    errors.push({
+      field: 'duplicate',
+      message: `This image is flagged as an exact duplicate of "${draft.duplicateMatchName || 'an existing abaya'}". Review carefully before publishing.`,
+    });
+  }
+
   return errors;
 }
 
@@ -41,8 +49,10 @@ export const draftPublishService = {
 
     if (!draft) throw new Error('Draft not found');
     if (draft.status === 'published') throw new Error('Draft already published');
-    if (draft.status === 'uploaded' || draft.status === 'processing') {
-      throw new Error('Draft must be processed by AI before publishing');
+
+    const processingStatuses = ['uploaded', 'processing', 'cleaning', 'background_removal', 'embedding', 'duplicate_check'];
+    if (processingStatuses.includes(draft.status)) {
+      throw new Error('Draft must finish AI processing before publishing');
     }
 
     const validationErrors = validateDraftForPublish(draft);
@@ -68,6 +78,8 @@ export const draftPublishService = {
         style: draft.style || draft.aiStyle || '',
         fabric: draft.fabric || draft.aiFabric || '',
         sizes: ['S', 'M', 'L', 'XL'],
+        // Copy CLIP embedding from draft so future duplicate checks compare against it
+        imageEmbedding: draft.imageEmbedding ?? undefined,
         images: {
           create: [{ url: imageUrl!, isPrimary: true, order: 0 }],
         },

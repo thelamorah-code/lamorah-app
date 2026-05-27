@@ -7,6 +7,8 @@ import { authenticateToken, requireAdmin, AuthRequest } from '../middleware/auth
 import { storageService } from '../services/storageService';
 import { aiTaggingService } from '../services/aiTaggingService';
 import { aiImageEnhanceService } from '../services/aiImageEnhanceService';
+import { embeddingService } from '../services/embeddingService';
+import { duplicateDetectionService } from '../services/duplicateDetectionService';
 import { draftPublishService } from '../services/draftPublishService';
 
 const router = Router();
@@ -170,66 +172,162 @@ router.patch('/drafts/:id', async (req: AuthRequest, res: Response) => {
   }
 });
 
-// POST /drafts/:id/process — run mock AI on one draft
+// ─────────────────────────────────────────────────────────────────
+//  CORE PROCESSING PIPELINE
+//  Called by both single-draft and batch-process routes.
+//
+//  Steps and DB status sequence:
+//    cleaning           → Clipdrop remove-text
+//    background_removal → Clipdrop remove-background
+//    embedding          → Replicate CLIP (if token configured)
+//    duplicate_check    → cosine similarity vs. published abayas
+//    needs_review       → pipeline complete, ready for admin
+// ─────────────────────────────────────────────────────────────────
+async function runProcessingPipeline(draftId: string): Promise<any> {
+  const draft = await prisma.abayaDraft.findUnique({ where: { id: draftId } });
+  if (!draft) throw new Error('Draft not found');
+
+  const mode = (draft.enhancementMode as any) || 'clean_product_image';
+  console.log(`\n[pipeline] ── Starting draft ${draftId.slice(0, 8)} mode=${mode} ──`);
+
+  // ── PHASE 1: Image enhancement ──────────────────────────────────
+  let aiImagePath: string;
+
+  if (mode === 'original_only') {
+    console.log('[pipeline] original_only — skipping image enhancement');
+    aiImagePath = draft.originalImagePath;
+    await prisma.abayaDraft.update({
+      where: { id: draftId },
+      data: { status: 'embedding', aiImagePath, aiError: null },
+    });
+  } else {
+    // enhanceImage calls onStepChange before each step so we can persist status to DB
+    aiImagePath = await aiImageEnhanceService.enhanceImage(
+      draft.originalImagePath,
+      mode,
+      async (step) => {
+        await prisma.abayaDraft.update({
+          where: { id: draftId },
+          data: { status: step as any, aiError: null },
+        });
+        console.log(`[pipeline] → ${step}`);
+      },
+    );
+
+    // Save AI image path and advance to embedding phase
+    await prisma.abayaDraft.update({
+      where: { id: draftId },
+      data: { status: 'embedding', aiImagePath },
+    });
+  }
+
+  // ── PHASE 2: CLIP embedding ──────────────────────────────────────
+  let imageEmbedding: number[] | null = null;
+
+  if (embeddingService.isConfigured()) {
+    console.log('[pipeline] → embedding (Replicate CLIP)');
+    // Embed the enhanced image (or original for original_only)
+    imageEmbedding = await embeddingService.getEmbedding(aiImagePath);
+
+    await prisma.abayaDraft.update({
+      where: { id: draftId },
+      data: { status: 'duplicate_check', imageEmbedding: imageEmbedding as any },
+    });
+
+    // ── PHASE 3: Duplicate detection ──────────────────────────────
+    console.log('[pipeline] → duplicate_check');
+    const dupeResult = await duplicateDetectionService.findDuplicates(imageEmbedding, draftId);
+
+    await prisma.abayaDraft.update({
+      where: { id: draftId },
+      data: {
+        duplicateType:         dupeResult.type,
+        duplicateScore:        dupeResult.score,
+        possibleDuplicateOfId: dupeResult.matchId,
+        duplicateMatchSource:  dupeResult.matchSource,
+        duplicateMatchName:    dupeResult.matchName,
+      },
+    });
+  } else {
+    console.log('[pipeline] → embedding SKIPPED (REPLICATE_API_TOKEN not configured)');
+    await prisma.abayaDraft.update({
+      where: { id: draftId },
+      data: {
+        status: 'needs_review',
+        aiError: 'Embedding skipped: REPLICATE_API_TOKEN not configured. Duplicate detection unavailable.',
+      },
+    });
+  }
+
+  // ── PHASE 4: AI tagging (mock — real vision tagging connects here later) ──
+  console.log('[pipeline] → tagging');
+  const tags = await aiTaggingService.analyzeImage(draft.originalImagePath);
+
+  // ── FINAL: Save everything and mark ready for review ────────────
+  const updated = await prisma.abayaDraft.update({
+    where: { id: draftId },
+    data: {
+      status:             'needs_review',
+      aiImagePath,
+      imageEmbedding:     imageEmbedding as any,
+      aiSuggestedName:    tags.suggestedName,
+      aiColor:            tags.color,
+      aiFabric:           tags.fabric,
+      aiStyle:            tags.style,
+      aiCut:              tags.cut,
+      aiSleeveType:       tags.sleeveType,
+      aiOccasion:         tags.occasion,
+      aiEmbroideryLevel:  tags.embroideryLevel,
+      aiOpenClosed:       tags.openClosed,
+      aiLuxuryLevel:      tags.luxuryLevel,
+      aiDescription:      tags.description,
+      aiCategory:         tags.suggestedCategory,
+      flagPhoneOverlay:       tags.qualityFlags.flagPhoneOverlay,
+      flagPriceOverlay:       tags.qualityFlags.flagPriceOverlay,
+      flagLowQuality:         tags.qualityFlags.flagLowQuality,
+      flagClutteredBackground:tags.qualityFlags.flagClutteredBackground,
+      flagFaceVisible:        tags.qualityFlags.flagFaceVisible,
+      flagColorLowConfidence: tags.qualityFlags.flagColorLowConfidence,
+      flagMissingPrice:       tags.qualityFlags.flagMissingPrice,
+      flagMissingSeller:      tags.qualityFlags.flagMissingSeller,
+    },
+  });
+
+  console.log(`[pipeline] ── Done ✓ draft ${draftId.slice(0, 8)} → needs_review ──`);
+  return updated;
+}
+
+// POST /drafts/:id/process — run real AI pipeline on one draft
 router.post('/drafts/:id/process', async (req: AuthRequest, res: Response) => {
   try {
     const draft = await prisma.abayaDraft.findUnique({ where: { id: req.params.id } });
     if (!draft) return res.status(404).json({ error: 'Draft not found' });
 
-    await prisma.abayaDraft.update({ where: { id: draft.id }, data: { status: 'processing' } });
+    // Respond immediately with cleaning status so UI updates fast
+    await prisma.abayaDraft.update({
+      where: { id: draft.id },
+      data: { status: 'cleaning', aiError: null, retryCount: { increment: draft.status === 'failed' ? 1 : 0 } },
+    });
 
     try {
-      const mode = (draft.enhancementMode as any) || 'clean_product_image';
-      const [tags, aiImagePath] = await Promise.all([
-        aiTaggingService.analyzeImage(draft.originalImagePath),
-        aiImageEnhanceService.enhanceImage(draft.originalImagePath, mode),
-      ]);
-
-      const updated = await prisma.abayaDraft.update({
-        where: { id: draft.id },
-        data: {
-          status: 'needs_review',
-          aiImagePath,
-          aiSuggestedName: tags.suggestedName,
-          aiColor: tags.color,
-          aiFabric: tags.fabric,
-          aiStyle: tags.style,
-          aiCut: tags.cut,
-          aiSleeveType: tags.sleeveType,
-          aiOccasion: tags.occasion,
-          aiEmbroideryLevel: tags.embroideryLevel,
-          aiOpenClosed: tags.openClosed,
-          aiLuxuryLevel: tags.luxuryLevel,
-          aiDescription: tags.description,
-          aiCategory: tags.suggestedCategory,
-          flagPhoneOverlay: tags.qualityFlags.flagPhoneOverlay,
-          flagPriceOverlay: tags.qualityFlags.flagPriceOverlay,
-          flagLowQuality: tags.qualityFlags.flagLowQuality,
-          flagClutteredBackground: tags.qualityFlags.flagClutteredBackground,
-          flagFaceVisible: tags.qualityFlags.flagFaceVisible,
-          flagColorLowConfidence: tags.qualityFlags.flagColorLowConfidence,
-          flagMissingPrice: tags.qualityFlags.flagMissingPrice,
-          flagMissingSeller: tags.qualityFlags.flagMissingSeller,
-          aiError: null,
-        },
-      });
-
+      const updated = await runProcessingPipeline(draft.id);
       await updateBatchProgress(draft.batchId);
       res.json(updated);
     } catch (aiErr: any) {
+      console.error(`[pipeline] FAILED draft ${draft.id.slice(0, 8)}:`, aiErr.message);
       await prisma.abayaDraft.update({
         where: { id: draft.id },
-        data: { status: 'failed', aiError: aiErr.message || 'AI processing failed' },
+        data: { status: 'failed', aiError: aiErr.message },
       });
       await updateBatchProgress(draft.batchId, true);
       res.status(500).json({ error: 'AI processing failed', detail: aiErr.message });
     }
   } catch (err) {
-    res.status(500).json({ error: 'Failed to process draft' });
+    res.status(500).json({ error: 'Failed to start processing' });
   }
 });
 
-// POST /batches/:batchId/process-all — process all drafts in batch
+// POST /batches/:batchId/process-all — run real AI pipeline on all unprocessed drafts in batch
 router.post('/batches/:batchId/process-all', async (req: AuthRequest, res: Response) => {
   try {
     const drafts = await prisma.abayaDraft.findMany({
@@ -239,46 +337,25 @@ router.post('/batches/:batchId/process-all', async (req: AuthRequest, res: Respo
       },
     });
 
+    if (drafts.length === 0) {
+      return res.json({ message: 'No drafts to process', count: 0 });
+    }
+
+    // Mark all as cleaning immediately so the queue shows activity
+    await prisma.abayaDraft.updateMany({
+      where: { id: { in: drafts.map(d => d.id) } },
+      data: { status: 'cleaning', aiError: null },
+    });
+
     res.json({ message: `Processing ${drafts.length} drafts`, count: drafts.length });
 
+    // Process sequentially to avoid hammering Clipdrop/Replicate rate limits
     for (const draft of drafts) {
       try {
-        await prisma.abayaDraft.update({ where: { id: draft.id }, data: { status: 'processing' } });
-        const draftMode = (draft.enhancementMode as any) || 'clean_product_image';
-        const [tags, aiImagePath] = await Promise.all([
-          aiTaggingService.analyzeImage(draft.originalImagePath),
-          aiImageEnhanceService.enhanceImage(draft.originalImagePath, draftMode),
-        ]);
-        await prisma.abayaDraft.update({
-          where: { id: draft.id },
-          data: {
-            status: 'needs_review',
-            aiImagePath,
-            aiSuggestedName: tags.suggestedName,
-            aiColor: tags.color,
-            aiFabric: tags.fabric,
-            aiStyle: tags.style,
-            aiCut: tags.cut,
-            aiSleeveType: tags.sleeveType,
-            aiOccasion: tags.occasion,
-            aiEmbroideryLevel: tags.embroideryLevel,
-            aiOpenClosed: tags.openClosed,
-            aiLuxuryLevel: tags.luxuryLevel,
-            aiDescription: tags.description,
-            aiCategory: tags.suggestedCategory,
-            flagPhoneOverlay: tags.qualityFlags.flagPhoneOverlay,
-            flagPriceOverlay: tags.qualityFlags.flagPriceOverlay,
-            flagLowQuality: tags.qualityFlags.flagLowQuality,
-            flagClutteredBackground: tags.qualityFlags.flagClutteredBackground,
-            flagFaceVisible: tags.qualityFlags.flagFaceVisible,
-            flagColorLowConfidence: tags.qualityFlags.flagColorLowConfidence,
-            flagMissingPrice: tags.qualityFlags.flagMissingPrice,
-            flagMissingSeller: tags.qualityFlags.flagMissingSeller,
-            aiError: null,
-          },
-        });
+        await runProcessingPipeline(draft.id);
         await updateBatchProgress(draft.batchId);
       } catch (aiErr: any) {
+        console.error(`[pipeline] FAILED draft ${draft.id.slice(0, 8)}:`, aiErr.message);
         await prisma.abayaDraft.update({
           where: { id: draft.id },
           data: { status: 'failed', aiError: aiErr.message, retryCount: { increment: 1 } },
