@@ -16,8 +16,9 @@ import fetch from 'node-fetch';
 
 const REPLICATE_API = 'https://api.replicate.com/v1/predictions';
 
-// andreasjansson/clip-features — returns 512-dim CLIP vector from image URL
-const CLIP_MODEL_VERSION = '75b33f253f7714a281ad3e9b28f63e3232d583716d749c2f0f876b70e58bf59';
+// andreasjansson/clip-features — returns [{input, embedding: number[]}] per input
+// Version verified 2026-05-27 via /v1/models/andreasjansson/clip-features/versions
+const CLIP_MODEL_VERSION = '75b33f253f7714a281ad3e9b28f63e3232d583716ef6718f2e46641077ea040a';
 
 const MAX_POLL_ATTEMPTS = 60;   // 60 × 2s = 2 minutes max
 const POLL_INTERVAL_MS  = 2000;
@@ -87,10 +88,19 @@ export const embeddingService = {
       if (result.status === 'succeeded') {
         const output = result.output;
         if (!Array.isArray(output) || output.length === 0) {
-          throw new Error(`Replicate returned unexpected output shape: ${JSON.stringify(output).slice(0, 100)}`);
+          throw new Error(`Replicate returned unexpected output shape: ${JSON.stringify(output).slice(0, 200)}`);
         }
-        // Flatten in case output is [[...]] (model sometimes wraps in outer array)
-        const embedding: number[] = Array.isArray(output[0]) ? output[0] : output;
+        // Model returns [{input: string, embedding: number[]}]
+        // Extract the embedding from the first result object
+        let embedding: number[];
+        if (typeof output[0] === 'object' && output[0] !== null && 'embedding' in output[0]) {
+          embedding = output[0].embedding;
+        } else if (typeof output[0] === 'number') {
+          // Flat array fallback (older API response shape)
+          embedding = output;
+        } else {
+          throw new Error(`Unexpected CLIP output shape: ${JSON.stringify(output[0]).slice(0, 100)}`);
+        }
         console.log(`[embedding] Done ✓  vector dims: ${embedding.length}`);
         return embedding;
       }
